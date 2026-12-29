@@ -10,7 +10,6 @@ import br.udesc.ceavi.progii.avicena.app.Section;
 import br.udesc.ceavi.progii.avicena.app.desktop.agenda.AgendaScreen;
 import br.udesc.ceavi.progii.avicena.app.desktop.agenda.PatientHistory;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Dialogs;
-import br.udesc.ceavi.progii.avicena.app.desktop.components.FormSubmission;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Inputs;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Screen;
 import br.udesc.ceavi.progii.avicena.app.desktop.people.DoctorForm;
@@ -120,7 +119,7 @@ public final class Workspace {
             Section section, AvicenaApi api, Session session, Permissions permissions, Clock clock, Dialogs dialogs) {
         boolean editable = permissions.canEdit(section);
         return switch (section) {
-            case AGENDA -> new AgendaScreen(api, session, new Agenda(api.appointments(), clock), dialogs);
+            case AGENDA -> new AgendaScreen(api, session, Agenda.of(api.appointments(), clock), dialogs);
             case PATIENTS ->
                 new PeopleScreen<>(
                         new PeopleSection<>("Patients", "patient", api.patients(), PatientForm::create),
@@ -151,10 +150,8 @@ public final class Workspace {
     }
 
     private static void history(AvicenaApi api, PersonSummary patient, Dialogs dialogs) {
-        FormSubmission.run(
-                () -> dialogs.show(
-                        "History · " + patient.name(),
-                        PatientHistory.of(api.appointments().listByPatient(patient.id()))),
-                dialogs);
+        dialogs.load(
+                () -> api.appointments().listByPatient(patient.id()),
+                appointments -> dialogs.show("History · " + patient.name(), PatientHistory.of(appointments)));
     }
 }

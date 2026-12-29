@@ -2,58 +2,55 @@ package br.udesc.ceavi.progii.avicena.app;
 
 import br.udesc.ceavi.progii.avicena.api.Page;
 import java.util.List;
+import java.util.Optional;
 
-public final class PagedSearch<T> {
+public record PagedSearch<T>(Source<T> source, String terms, Page<T> page) {
 
+    @FunctionalInterface
     public interface Source<T> {
 
         Page<T> fetch(int page, int perPage, String terms);
     }
 
-    private final Source<T> source;
-    private final int perPage;
-    private String terms = "";
-    private Page<T> current;
-
-    public PagedSearch(Source<T> source, int perPage) {
-        this.source = source;
-        this.perPage = perPage;
-        this.current = new Page<>(0, perPage, 0, List.of());
+    public static <T> PagedSearch<T> over(Source<T> source, int perPage) {
+        return new PagedSearch<>(source, "", new Page<>(0, perPage, 0, List.of()));
     }
 
-    public Page<T> search(String terms) {
-        this.terms = terms == null ? "" : terms.strip();
-        return load(0);
+    public PagedSearch<T> search(String terms) {
+        return load(Optional.ofNullable(terms).map(String::strip).orElse(""), 0);
     }
 
-    public Page<T> reload() {
-        Page<T> page = load(current.page());
-        return page.items().isEmpty() && page.page() > 0 ? load(page.pages() - 1) : page;
+    public PagedSearch<T> reload() {
+        PagedSearch<T> reloaded = load(terms, page.page());
+        return reloaded.emptiedPastTheFirstPage() ? load(terms, reloaded.page().pages() - 1) : reloaded;
     }
 
-    public Page<T> next() {
-        return hasNext() ? load(current.page() + 1) : current;
+    public PagedSearch<T> next() {
+        return hasNext() ? load(terms, page.page() + 1) : this;
     }
 
-    public Page<T> previous() {
-        return hasPrevious() ? load(current.page() - 1) : current;
+    public PagedSearch<T> previous() {
+        return hasPrevious() ? load(terms, page.page() - 1) : this;
     }
 
     public boolean hasNext() {
-        return current.page() + 1 < current.pages();
+        return page.page() + 1 < page.pages();
     }
 
     public boolean hasPrevious() {
-        return current.page() > 0;
+        return page.page() > 0;
     }
 
     public String status() {
-        return "Page " + (current.page() + 1) + " of " + current.pages() + " · " + current.total()
-                + (current.total() == 1 ? " record" : " records");
+        return "Page " + (page.page() + 1) + " of " + page.pages() + " · " + page.total()
+                + (page.total() == 1 ? " record" : " records");
     }
 
-    private Page<T> load(int page) {
-        current = source.fetch(page, perPage, terms);
-        return current;
+    private boolean emptiedPastTheFirstPage() {
+        return page.items().isEmpty() && page.page() > 0;
+    }
+
+    private PagedSearch<T> load(String terms, int index) {
+        return new PagedSearch<>(source, terms, source.fetch(index, page.perPage(), terms));
     }
 }

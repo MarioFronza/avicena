@@ -4,6 +4,7 @@ import br.udesc.ceavi.progii.avicena.api.ApiException;
 import br.udesc.ceavi.progii.avicena.api.session.Session;
 import br.udesc.ceavi.progii.avicena.app.Authentication;
 import br.udesc.ceavi.progii.avicena.app.FieldErrors;
+import br.udesc.ceavi.progii.avicena.app.desktop.components.Dialogs;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Form;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Inputs;
 import java.awt.BorderLayout;
@@ -11,7 +12,7 @@ import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -23,6 +24,7 @@ import javax.swing.SwingConstants;
 
 public final class SignInPanel {
 
+    private final Dialogs dialogs;
     private final Consumer<Session> onSignIn;
     private final Form form = new Form();
     private final JPanel panel = new JPanel(new GridBagLayout());
@@ -30,16 +32,18 @@ public final class SignInPanel {
     private final JTextField username;
     private final JPasswordField password;
     private final JButton submit;
-    private final Supplier<Session> attempt;
+    private final Function<Credentials, Session> enter;
 
-    public SignInPanel(Authentication authentication, boolean setup, Consumer<Session> onSignIn) {
+    public SignInPanel(Authentication authentication, boolean setup, Dialogs dialogs, Consumer<Session> onSignIn) {
+        this.dialogs = dialogs;
         this.onSignIn = onSignIn;
         username = form.field("username", "Username", Inputs.text(setup ? "Administrator username" : ""));
         password = form.field("password", "Password", Inputs.password(setup ? "At least 8 characters" : ""));
         if (setup) form.field("confirmation", "Confirm password", confirmation);
-        attempt = setup
-                ? () -> authentication.setUp(username.getText(), secret(password), secret(confirmation))
-                : () -> authentication.signIn(username.getText(), secret(password));
+        enter = setup
+                ? credentials ->
+                        authentication.setUp(credentials.username(), credentials.password(), credentials.confirmation())
+                : credentials -> authentication.signIn(credentials.username(), credentials.password());
         submit = Inputs.button(setup ? "Create administrator" : "Sign in", this::submit);
         submit.putClientProperty("JButton.buttonType", "default");
         panel.add(card(setup ? "Welcome! Create the first administrator to get started." : "Sign in to continue."));
@@ -51,11 +55,9 @@ public final class SignInPanel {
 
     public void submit() {
         form.showErrors(Map.of());
-        try {
-            onSignIn.accept(attempt.get());
-        } catch (ApiException exception) {
-            reject(exception);
-        }
+        Credentials credentials = new Credentials(username.getText(), secret(password), secret(confirmation));
+        submit.setEnabled(false);
+        dialogs.attempt(() -> enter.apply(credentials), onSignIn, this::reject);
     }
 
     public JButton submitButton() {
@@ -84,6 +86,7 @@ public final class SignInPanel {
         else form.showErrors(errors);
         password.setText("");
         confirmation.setText("");
+        submit.setEnabled(true);
     }
 
     private JPanel card(String subtitle) {
@@ -102,6 +105,8 @@ public final class SignInPanel {
         card.putClientProperty("FlatLaf.style", "arc: 16; background: lighten(@background,3%)");
         return card;
     }
+
+    private record Credentials(String username, String password, String confirmation) {}
 
     private static String secret(JPasswordField field) {
         return new String(field.getPassword());

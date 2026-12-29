@@ -1,11 +1,9 @@
 package br.udesc.ceavi.progii.avicena.app.desktop.people;
 
-import br.udesc.ceavi.progii.avicena.api.Page;
 import br.udesc.ceavi.progii.avicena.api.person.PersonSummary;
 import br.udesc.ceavi.progii.avicena.app.PagedSearch;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Dialogs;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.DocumentChanges;
-import br.udesc.ceavi.progii.avicena.app.desktop.components.FormSubmission;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Inputs;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.RecordTable;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.RecordTable.Column;
@@ -31,7 +29,7 @@ public final class PeopleScreen<REQUEST, RESPONSE> implements Screen {
     private final boolean editable;
     private final Dialogs dialogs;
     private final Map<String, Consumer<PersonSummary>> extras;
-    private final PagedSearch<PersonSummary> search;
+    private PagedSearch<PersonSummary> search;
     private final RecordTable<PersonSummary> table = new RecordTable<>(List.of(
             new Column<>("Name", PersonSummary::name),
             new Column<>("CPF", PersonSummary::cpf),
@@ -51,9 +49,9 @@ public final class PeopleScreen<REQUEST, RESPONSE> implements Screen {
         this.editable = editable;
         this.dialogs = dialogs;
         this.extras = extras;
-        this.search = new PagedSearch<>(people.api()::list, PAGE_SIZE);
-        this.previous = Inputs.button("Previous", () -> show(search.previous()));
-        this.next = Inputs.button("Next", () -> show(search.next()));
+        this.search = PagedSearch.over(people.api()::list, PAGE_SIZE);
+        this.previous = Inputs.button("Previous", () -> dialogs.load(search::previous, this::show));
+        this.next = Inputs.button("Next", () -> dialogs.load(search::next, this::show));
         this.frame = new ScreenFrame(people.heading(), body());
         extras.keySet().forEach(label -> frame.action(label, () -> runAction(label)));
         if (editable)
@@ -62,10 +60,10 @@ public final class PeopleScreen<REQUEST, RESPONSE> implements Screen {
                     .primary("New " + people.noun(), this::create);
         else frame.action("View", this::open);
         table.onOpen(this::open);
-        Timer debounce = new Timer(300, event -> show(search.search(terms.getText())));
+        Timer debounce = new Timer(300, event -> find());
         debounce.setRepeats(false);
         terms.getDocument().addDocumentListener(new DocumentChanges(debounce::restart));
-        terms.addActionListener(event -> show(search.search(terms.getText())));
+        terms.addActionListener(event -> find());
     }
 
     @Override
@@ -75,7 +73,7 @@ public final class PeopleScreen<REQUEST, RESPONSE> implements Screen {
 
     @Override
     public void refresh() {
-        FormSubmission.run(() -> show(search.reload()), dialogs);
+        dialogs.load(search::reload, this::show);
     }
 
     public void runAction(String label) {
@@ -100,21 +98,24 @@ public final class PeopleScreen<REQUEST, RESPONSE> implements Screen {
     }
 
     public void open() {
-        table.selected().ifPresent(person -> FormSubmission.run(() -> open(person), dialogs));
+        table.selected()
+                .ifPresent(person -> dialogs.load(() -> people.api().get(person.id()), found -> open(person, found)));
     }
 
     public void delete() {
         table.selected()
                 .filter(person -> dialogs.confirm("Delete " + person.name() + "? This cannot be undone."))
-                .ifPresent(person -> {
-                    FormSubmission.run(() -> people.api().delete(person.id()), dialogs);
-                    refresh();
-                });
+                .ifPresent(person -> dialogs.run(() -> people.api().delete(person.id()), this::refresh));
     }
 
-    private void open(PersonSummary person) {
+    private void find() {
+        String typed = terms.getText();
+        dialogs.load(() -> search.search(typed), this::show);
+    }
+
+    private void open(PersonSummary person, RESPONSE found) {
         PersonForm<REQUEST, RESPONSE> form = people.forms().get();
-        form.fill(people.api().get(person.id()));
+        form.fill(found);
         if (editable)
             dialogs.edit(
                     person.name(),
@@ -140,8 +141,9 @@ public final class PeopleScreen<REQUEST, RESPONSE> implements Screen {
         return body;
     }
 
-    private void show(Page<PersonSummary> page) {
-        table.show(page.items());
+    private void show(PagedSearch<PersonSummary> loaded) {
+        search = loaded;
+        table.show(loaded.page().items());
         status.setText(search.status());
         previous.setEnabled(search.hasPrevious());
         next.setEnabled(search.hasNext());

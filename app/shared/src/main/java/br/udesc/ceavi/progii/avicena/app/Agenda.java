@@ -8,43 +8,36 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-public final class Agenda {
+public record Agenda(AppointmentAPI api, Clock clock, LocalDate date, List<AppointmentSummary> appointments) {
 
     private static final DateTimeFormatter TITLE = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH);
 
-    private final AppointmentAPI appointments;
-    private final Clock clock;
-    private LocalDate date;
-
-    public Agenda(AppointmentAPI appointments, Clock clock) {
-        this.appointments = appointments;
-        this.clock = clock;
-        this.date = LocalDate.now(clock);
+    public Agenda {
+        appointments = List.copyOf(appointments);
     }
 
-    public List<AppointmentSummary> on(LocalDate date) {
-        this.date = date;
-        return appointments.listByDate(date);
+    public static Agenda of(AppointmentAPI api, Clock clock) {
+        return new Agenda(api, clock, LocalDate.now(clock), List.of());
     }
 
-    public List<AppointmentSummary> today() {
+    public Agenda on(LocalDate day) {
+        return new Agenda(api, clock, day, api.listByDate(day));
+    }
+
+    public Agenda today() {
         return on(LocalDate.now(clock));
     }
 
-    public List<AppointmentSummary> previousDay() {
+    public Agenda previousDay() {
         return on(date.minusDays(1));
     }
 
-    public List<AppointmentSummary> nextDay() {
+    public Agenda nextDay() {
         return on(date.plusDays(1));
     }
 
-    public List<AppointmentSummary> reload() {
+    public Agenda reload() {
         return on(date);
-    }
-
-    public LocalDate date() {
-        return date;
     }
 
     public String title() {

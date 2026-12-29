@@ -14,43 +14,47 @@ class PagedSearchTest {
 
     private final List<String> rows = new ArrayList<>(
             IntStream.rangeClosed(1, 5).mapToObj(i -> "row " + i).toList());
-    private final PagedSearch<String> search = new PagedSearch<>(this::fetch, 2);
+    private final PagedSearch<String> search = PagedSearch.over(this::fetch, 2);
 
     @Test
     void searchStartsOnTheFirstPage() {
-        Page<String> page = search.search("  row ");
+        PagedSearch<String> found = search.search("  row ");
 
-        assertEquals(List.of("row 1", "row 2"), page.items());
-        assertEquals("Page 1 of 3 · 5 records", search.status());
-        assertFalse(search.hasPrevious());
-        assertTrue(search.hasNext());
+        assertEquals(List.of("row 1", "row 2"), found.page().items());
+        assertEquals("Page 1 of 3 · 5 records", found.status());
+        assertFalse(found.hasPrevious());
+        assertTrue(found.hasNext());
     }
 
     @Test
     void nextAndPreviousStayWithinThePages() {
-        search.search("");
+        PagedSearch<String> last = search.search("").next().next();
 
-        search.next();
-        assertEquals(List.of("row 5"), search.next().items());
-        assertEquals(List.of("row 5"), search.next().items());
-        assertEquals(List.of("row 3", "row 4"), search.previous().items());
+        assertEquals(List.of("row 5"), last.page().items());
+        assertEquals(List.of("row 5"), last.next().page().items());
+        assertEquals(List.of("row 3", "row 4"), last.previous().page().items());
+    }
+
+    @Test
+    void movingReturnsANewSearchAndKeepsTheOriginal() {
+        PagedSearch<String> first = search.search("");
+
+        first.next();
+
+        assertEquals(0, first.page().page());
     }
 
     @Test
     void reloadStepsBackWhenTheLastPageEmptied() {
-        search.search("");
-        search.next();
-        search.next();
+        PagedSearch<String> last = search.search("").next().next();
         rows.remove("row 5");
 
-        assertEquals(List.of("row 3", "row 4"), search.reload().items());
+        assertEquals(List.of("row 3", "row 4"), last.reload().page().items());
     }
 
     @Test
     void anEmptyResultIsOnePage() {
-        search.search("nothing");
-
-        assertEquals("Page 1 of 1 · 0 records", search.status());
+        assertEquals("Page 1 of 1 · 0 records", search.search("nothing").status());
     }
 
     private Page<String> fetch(int page, int perPage, String terms) {

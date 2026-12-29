@@ -164,6 +164,6 @@ class AgendaScreenTest {
         String username = role.name().toLowerCase();
         api.users().create(new UserRequest(username, "secret123", Set.of(role), true));
         Session session = api.sessions().signIn(username, "secret123");
-        return new AgendaScreen(api, session, new Agenda(api.appointments(), clock), dialogs);
+        return new AgendaScreen(api, session, Agenda.of(api.appointments(), clock), dialogs);
     }
 }
