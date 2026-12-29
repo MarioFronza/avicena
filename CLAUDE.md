@@ -78,7 +78,7 @@ naming, FK indexes, NOT NULLs and non-negative checks.
 | Gateway | `create`, `update` (missing row throws `NotFoundException`), `deleteById` (missing is a no-op), `findById: Optional`. People add `findByCpf`, `findAllById`, `findAll(SearchQuery)`. |
 | Use case | One folder per verb. Failures are `NotificationException` or `NotFoundException`, never null. |
 | Controller | Calls one use case per method through `GlobalExceptionHandler`. Parses strings with `FormInput`. Never returns domain objects. |
-| Desktop | No inheritance: a screen implements `Screen` and composes `ScreenFrame`; a form implements `EditorForm`; dialogs go through `Dialogs` so tests use `RecordingDialogs`. |
+| Desktop | No inheritance: a screen implements `Screen` and composes `ScreenFrame`; a form implements `EditorForm`; dialogs and every API call go through `Dialogs` (`load`, `run`, `attempt`), which runs the call off the EDT; tests use `RecordingDialogs` with inline executors. |
 | Tests | camelCase sentence names; plain JUnit assertions, expected first; real Postgres for anything below the API; no mocks; `@TempDir` for files. |
 
 - **Everything is English**, except the applied migrations `V1`-`V12` that reference the
