@@ -1,47 +1,25 @@
 # Avicena
 
-Java Swing desktop app for clinic management (patients, doctors, nurses,
-receptionists, appointments, diagnoses, prescriptions).
+Clinic management for the desktop: patients, doctors, nurses, receptionists, a daily agenda, diagnoses and prescriptions, with role-based access.
 
 ## Requirements
 
 - Docker (with Compose)
-- No local JDK required — the Gradle wrapper provisions Java 17 automatically
+- No local JDK required: the Gradle wrapper provisions Java 25
 
 ## Running locally
 
-Copy the example env file and fill in real values:
-
 ```bash
-cp .env.example .env
-```
-
-Start the database:
-
-```bash
+cp .env.example .env   # then set a real password
 docker compose up -d
+./gradlew :app:desktopApp:run
 ```
 
-Build and run the app:
-
-```bash
-./gradlew run
-```
-
-The first run creates the database schema automatically. Data persists across
-container restarts (named volume).
-
-The database is named `avicena`. Volumes created before that rename hold a
-database called `AvicenaBD` instead: either point `AVICENA_DB_URL` at
-`.../AvicenaBD` in your `.env`, or recreate the volume with
-`docker compose down -v` (this deletes its data).
+The first run creates the schema and asks for the administrator account.
 
 ## Configuration
 
-No credentials are committed anywhere in this repo. Connection settings are
-resolved at runtime, in order: a Java system property, an environment
-variable, then the `.env` file at the project root (see `.env.example`).
-Nothing resolving throws immediately instead of falling back to a default.
+No credentials are committed. Each setting is read from a Java system property, then an environment variable, then the `.env` file in the working directory. A missing one stops the app with an error.
 
 - `AVICENA_DB_URL`
 - `AVICENA_DB_USER`
@@ -49,23 +27,10 @@ Nothing resolving throws immediately instead of falling back to a default.
 
 ## Development
 
-Run the test suite (self-contained — starts its own Testcontainers Postgres,
-no `docker compose` needed):
-
 ```bash
-./gradlew test
+./gradlew build            # Spotless check and every test, needs Docker
+./gradlew test -Punit      # unit tests only
+./gradlew spotlessApply    # format
 ```
 
-Run a single test class:
-
-```bash
-./gradlew test --tests "br.udesc.ceavi.progii.avicena.control.dao.PersistenceConfigTest"
-```
-
-Build without running:
-
-```bash
-./gradlew build
-```
-
-See `CLAUDE.md` for architecture notes and known issues.
+See [docs/architecture.md](docs/architecture.md) for how it is built.
