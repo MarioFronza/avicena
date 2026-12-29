@@ -1,15 +1,50 @@
 plugins {
     application
-    id("com.diffplug.spotless") version "8.11.0"
+    alias(libs.plugins.spotless)
 }
 
-repositories {
-    mavenCentral()
+val catalog = libs
+
+allprojects {
+    group = "br.udesc.ceavi.progii"
+
+    repositories {
+        mavenCentral()
+    }
+}
+
+subprojects {
+    apply(plugin = "java-library")
+    apply(plugin = "com.diffplug.spotless")
+
+    extensions.configure<JavaPluginExtension> {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+    }
+
+    tasks.withType<Test> {
+        useJUnitPlatform()
+        testLogging { events("failed") }
+        systemProperty("api.version", "1.41")
+    }
+
+    dependencies {
+        "testImplementation"(platform(catalog.junit.bom))
+        "testImplementation"(catalog.junit.jupiter)
+        "testRuntimeOnly"(catalog.junit.platform.launcher)
+    }
+
+    extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+        java {
+            target("src/**/*.java")
+            palantirJavaFormat()
+            removeUnusedImports()
+        }
+    }
 }
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
+        languageVersion.set(JavaLanguageVersion.of(25))
     }
 }
 
@@ -18,26 +53,23 @@ application {
 }
 
 dependencies {
-    implementation("org.hibernate.orm:hibernate-core:7.4.17.Final")
-    implementation("org.flywaydb:flyway-core:13.13.0")
-    implementation("org.flywaydb:flyway-database-postgresql:13.13.0")
-    implementation("org.postgresql:postgresql:42.7.14")
-    implementation("com.itextpdf:itextpdf:5.5.13.7")
+    implementation(libs.hibernate.core)
+    implementation(libs.flyway.core)
+    implementation(libs.flyway.postgresql)
+    implementation(libs.postgresql)
+    implementation(libs.itextpdf)
 
-    testImplementation(platform("org.junit:junit-bom:6.1.3"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 
-    testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
-    testImplementation("org.testcontainers:testcontainers-postgresql")
-    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation(platform(libs.testcontainers.bom))
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.testcontainers.junit)
 }
 
 tasks.test {
     useJUnitPlatform()
-    // Testcontainers' bundled docker-java client negotiates down to API 1.32 by
-    // default, which recent Docker Engine versions reject. Pinning a version both
-    // old and new engines support avoids relying on negotiation.
     systemProperty("api.version", "1.41")
 }
 
