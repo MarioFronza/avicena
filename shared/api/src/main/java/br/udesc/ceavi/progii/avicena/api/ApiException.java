@@ -2,7 +2,7 @@ package br.udesc.ceavi.progii.avicena.api;
 
 import java.util.List;
 
-public class ApiException extends RuntimeException {
+public final class ApiException extends RuntimeException {
 
     public enum Kind {
         INVALID,
