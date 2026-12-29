@@ -4,3 +4,4 @@ plugins {
 
 rootProject.name = "avicena"
 include(":server:domain")
+include(":server:application")
