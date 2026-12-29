@@ -28,7 +28,7 @@ public final class GlobalExceptionHandler {
             throw e;
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.ERROR, "Unexpected failure", e);
-            throw new ApiException(Kind.UNEXPECTED, "Something went wrong: " + e.getMessage(), List.of());
+            throw new ApiException(Kind.UNEXPECTED, "Something went wrong. Please try again.", List.of());
         }
     }
 
