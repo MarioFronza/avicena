@@ -8,6 +8,6 @@ import java.util.Set;
 public record CreateSessionOutput(UserID userId, String username, Set<Role> roles) {
 
     public static CreateSessionOutput from(User user) {
-        return new CreateSessionOutput(user.getId(), user.getUsername(), user.getRoles());
+        return new CreateSessionOutput(user.id(), user.username(), user.roles());
     }
 }

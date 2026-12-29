@@ -5,81 +5,77 @@ import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import javax.swing.JComponent;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
-import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
 
-public class RecordTable<T> extends JTable {
+public final class RecordTable<T> {
 
     public record Column<T>(String name, Function<T, Object> value) {}
 
-    private final Model<T> model;
+    private final List<Column<T>> columns;
+    private final DefaultTableModel model;
+    private final JTable table;
+    private final JScrollPane scroll;
+    private List<T> rows = List.of();
 
     public RecordTable(List<Column<T>> columns) {
-        this(new Model<>(columns));
+        this.columns = columns;
+        this.model = new DefaultTableModel(columns.stream().map(Column::name).toArray(), 0);
+        this.table = new JTable(model);
+        this.scroll = new JScrollPane(table);
+        table.setDefaultEditor(Object.class, null);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setFillsViewportHeight(true);
+        table.setRowHeight(28);
+        table.setAutoCreateRowSorter(true);
+        table.getTableHeader().setReorderingAllowed(false);
     }
 
-    private RecordTable(Model<T> model) {
-        super(model);
-        this.model = model;
-        setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        setFillsViewportHeight(true);
-        setRowHeight(28);
-        setAutoCreateRowSorter(true);
-        getTableHeader().setReorderingAllowed(false);
+    public JComponent component() {
+        return scroll;
+    }
+
+    public RecordTable<T> render(int column, TableCellRenderer renderer) {
+        table.getColumnModel().getColumn(column).setCellRenderer(renderer);
+        return this;
+    }
+
+    public RecordTable<T> maxWidth(int column, int width) {
+        table.getColumnModel().getColumn(column).setMaxWidth(width);
+        return this;
     }
 
     public void show(List<T> rows) {
-        model.rows = List.copyOf(rows);
-        model.fireTableDataChanged();
-        if (!rows.isEmpty()) setRowSelectionInterval(0, 0);
+        this.rows = List.copyOf(rows);
+        model.setRowCount(0);
+        rows.forEach(row -> model.addRow(cells(row)));
+        if (!rows.isEmpty()) table.setRowSelectionInterval(0, 0);
     }
 
     public List<T> rows() {
-        return model.rows;
+        return rows;
     }
 
     public Optional<T> selected() {
-        int row = getSelectedRow();
-        return row < 0 ? Optional.empty() : Optional.of(model.rows.get(convertRowIndexToModel(row)));
+        return Optional.of(table.getSelectedRow())
+                .filter(row -> row >= 0)
+                .map(row -> rows.get(table.convertRowIndexToModel(row)));
     }
 
     public void onOpen(Runnable action) {
-        addMouseListener(new MouseAdapter() {
+        table.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent event) {
-                if (event.getClickCount() == 2 && getSelectedRow() >= 0) action.run();
+                if (event.getClickCount() == 2 && table.getSelectedRow() >= 0) action.run();
             }
         });
     }
 
-    private static final class Model<T> extends AbstractTableModel {
-
-        private final List<Column<T>> columns;
-        private List<T> rows = List.of();
-
-        private Model(List<Column<T>> columns) {
-            this.columns = columns;
-        }
-
-        @Override
-        public int getRowCount() {
-            return rows.size();
-        }
-
-        @Override
-        public int getColumnCount() {
-            return columns.size();
-        }
-
-        @Override
-        public String getColumnName(int column) {
-            return columns.get(column).name();
-        }
-
-        @Override
-        public Object getValueAt(int row, int column) {
-            return columns.get(column).value().apply(rows.get(row));
-        }
+    private Object[] cells(T row) {
+        return columns.stream().map(column -> column.value().apply(row)).toArray();
     }
 }

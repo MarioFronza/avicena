@@ -3,7 +3,7 @@ package br.udesc.ceavi.progii.avicena.application.diagnosis.delete;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisGateway;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisID;
 
-public class DefaultDeleteDiagnosisUseCase extends DeleteDiagnosisUseCase {
+public final class DefaultDeleteDiagnosisUseCase implements DeleteDiagnosisUseCase {
 
     private final DiagnosisGateway diagnoses;
 

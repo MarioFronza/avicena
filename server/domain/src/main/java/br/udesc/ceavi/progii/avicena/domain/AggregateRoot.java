@@ -1,8 +1,10 @@
 package br.udesc.ceavi.progii.avicena.domain;
 
-public abstract class AggregateRoot<ID extends Identifier> extends Entity<ID> {
+import br.udesc.ceavi.progii.avicena.domain.validation.ValidationHandler;
 
-    protected AggregateRoot(ID id) {
-        super(id);
-    }
+public interface AggregateRoot<ID extends Identifier> {
+
+    ID id();
+
+    void validate(ValidationHandler handler);
 }

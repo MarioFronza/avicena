@@ -3,28 +3,24 @@ package br.udesc.ceavi.progii.avicena.app.desktop.people;
 import br.udesc.ceavi.progii.avicena.api.nurse.NurseRequest;
 import br.udesc.ceavi.progii.avicena.api.nurse.NurseResponse;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Inputs;
+import br.udesc.ceavi.progii.avicena.app.desktop.people.PersonForm.Fields;
 import javax.swing.JTextField;
 
-public class NurseForm extends PersonForm<NurseRequest, NurseResponse> {
+public final class NurseForm {
 
-    private final JTextField qualification;
-    private final JTextField trainingHours;
+    private NurseForm() {}
 
-    public NurseForm() {
-        form.section("Qualification");
-        qualification = form.field("qualification", "Qualification", Inputs.text("Technician, Bachelor..."));
-        trainingHours = form.field("trainingHours", "Training hours", Inputs.text("0"));
-    }
-
-    @Override
-    public NurseRequest request() {
-        return new NurseRequest(person.data(), qualification.getText(), trainingHours.getText());
-    }
-
-    @Override
-    public void fill(NurseResponse response) {
-        person.fill(response.person());
-        qualification.setText(response.qualification());
-        trainingHours.setText(response.trainingHours());
+    public static PersonForm<NurseRequest, NurseResponse> create() {
+        return new PersonForm<>(NurseResponse::person, form -> {
+            form.section("Qualification");
+            JTextField qualification =
+                    form.field("qualification", "Qualification", Inputs.text("Technician, Bachelor..."));
+            JTextField trainingHours = form.field("trainingHours", "Training hours", Inputs.text("0"));
+            return new Fields<>(
+                    person -> new NurseRequest(person, qualification.getText(), trainingHours.getText()), response -> {
+                        qualification.setText(response.qualification());
+                        trainingHours.setText(response.trainingHours());
+                    });
+        });
     }
 }

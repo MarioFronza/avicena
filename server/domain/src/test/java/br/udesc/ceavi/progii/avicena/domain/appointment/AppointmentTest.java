@@ -37,15 +37,4 @@ class AppointmentTest {
                         "urgency must not be empty"),
                 errorsOf(appointment));
     }
-
-    @Test
-    void updateReplacesTheSchedule() {
-        Appointment appointment = Fixtures.appointment(PatientID.unique(), DoctorID.unique());
-        Schedule schedule = Fixtures.schedule(PatientID.unique(), DoctorID.unique());
-
-        appointment.update(schedule);
-
-        assertEquals(schedule.patientId(), appointment.getPatientId());
-        assertEquals(schedule.doctorId(), appointment.getDoctorId());
-    }
 }

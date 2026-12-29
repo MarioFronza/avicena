@@ -7,7 +7,6 @@ import java.awt.Dimension;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import javax.swing.JComponent;
-import javax.swing.JScrollPane;
 
 public final class PatientHistory {
 
@@ -17,14 +16,13 @@ public final class PatientHistory {
 
     public static JComponent of(List<AppointmentSummary> appointments) {
         RecordTable<AppointmentSummary> table = new RecordTable<>(List.of(
-                new Column<>("Date", appointment -> WHEN.format(appointment.scheduledAt())),
-                new Column<>("Attended by", AgendaScreen::careTeam),
-                new Column<>("Urgency", AppointmentSummary::urgency),
-                new Column<>("Symptoms", AppointmentSummary::symptoms)));
-        table.getColumnModel().getColumn(2).setCellRenderer(new UrgencyRenderer());
+                        new Column<>("Date", appointment -> WHEN.format(appointment.scheduledAt())),
+                        new Column<>("Attended by", AgendaScreen::careTeam),
+                        new Column<>("Urgency", AppointmentSummary::urgency),
+                        new Column<>("Symptoms", AppointmentSummary::symptoms)))
+                .render(2, UrgencyRenderer.create());
         table.show(appointments.reversed());
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(640, 320));
-        return scroll;
+        table.component().setPreferredSize(new Dimension(640, 320));
+        return table.component();
     }
 }

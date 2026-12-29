@@ -25,7 +25,7 @@ import org.jooq.Record;
 import org.jooq.SelectJoinStep;
 import org.jooq.impl.DSL;
 
-public class UserPostgresGateway implements UserGateway {
+public final class UserPostgresGateway implements UserGateway {
 
     private static final Map<String, Error> VIOLATIONS =
             Map.of("users_username_key", new Error("username", "is already taken"));
@@ -52,13 +52,13 @@ public class UserPostgresGateway implements UserGateway {
                 () -> dsl.transactionResult(configuration -> {
                     DSLContext tx = DSL.using(configuration);
                     long id = tx.insertInto(USERS)
-                            .set(USERS.EXTERNAL_ID, user.getId().value())
-                            .set(USERS.USERNAME, user.getUsername())
-                            .set(USERS.PASSWORD_HASH, user.getPasswordHash())
-                            .set(USERS.IS_ACTIVE, user.isActive())
+                            .set(USERS.EXTERNAL_ID, user.id().value())
+                            .set(USERS.USERNAME, user.username())
+                            .set(USERS.PASSWORD_HASH, user.passwordHash())
+                            .set(USERS.IS_ACTIVE, user.active())
                             .returning(USERS.ID)
                             .fetchSingle(USERS.ID);
-                    saveRoles(tx, id, user.getRoles());
+                    saveRoles(tx, id, user.roles());
                     return user;
                 }));
     }
@@ -68,15 +68,15 @@ public class UserPostgresGateway implements UserGateway {
         return dsl.transactionResult(configuration -> {
             DSLContext tx = DSL.using(configuration);
             long id = tx.update(USERS)
-                    .set(USERS.PASSWORD_HASH, user.getPasswordHash())
-                    .set(USERS.IS_ACTIVE, user.isActive())
+                    .set(USERS.PASSWORD_HASH, user.passwordHash())
+                    .set(USERS.IS_ACTIVE, user.active())
                     .set(USERS.UPDATED_AT, DSL.currentLocalDateTime())
-                    .where(USERS.EXTERNAL_ID.eq(user.getId().value()))
+                    .where(USERS.EXTERNAL_ID.eq(user.id().value()))
                     .returning(USERS.ID)
                     .fetchOptional(USERS.ID)
-                    .orElseThrow(() -> NotFoundException.with(User.class, user.getId()));
+                    .orElseThrow(() -> NotFoundException.with(User.class, user.id()));
             tx.deleteFrom(USER_ROLES).where(USER_ROLES.USER_ID.eq(id)).execute();
-            saveRoles(tx, id, user.getRoles());
+            saveRoles(tx, id, user.roles());
             return user;
         });
     }
@@ -125,7 +125,7 @@ public class UserPostgresGateway implements UserGateway {
     }
 
     private static User toUser(Record row) {
-        return User.with(
+        return new User(
                 new UserID(row.get(USERS.EXTERNAL_ID)),
                 row.get(USERS.USERNAME),
                 row.get(USERS.PASSWORD_HASH),
@@ -134,12 +134,11 @@ public class UserPostgresGateway implements UserGateway {
     }
 
     private static void saveRoles(DSLContext tx, long userId, Set<Role> roles) {
-        for (Role role : roles)
-            tx.insertInto(USER_ROLES)
-                    .set(USER_ROLES.USER_ID, userId)
-                    .set(
-                            USER_ROLES.ROLE_ID,
-                            DSL.field(DSL.select(ROLES.ID).from(ROLES).where(ROLES.NAME.eq(role.name()))))
-                    .execute();
+        roles.forEach(role -> tx.insertInto(USER_ROLES)
+                .set(USER_ROLES.USER_ID, userId)
+                .set(
+                        USER_ROLES.ROLE_ID,
+                        DSL.field(DSL.select(ROLES.ID).from(ROLES).where(ROLES.NAME.eq(role.name()))))
+                .execute());
     }
 }

@@ -16,12 +16,13 @@ import br.udesc.ceavi.progii.avicena.domain.doctor.DoctorID;
 import br.udesc.ceavi.progii.avicena.domain.nurse.NurseID;
 import br.udesc.ceavi.progii.avicena.domain.patient.PatientID;
 import br.udesc.ceavi.progii.avicena.infrastructure.api.FormInput;
+import br.udesc.ceavi.progii.avicena.infrastructure.api.Values;
 import br.udesc.ceavi.progii.avicena.infrastructure.appointment.presenters.AppointmentApiPresenter;
 import br.udesc.ceavi.progii.avicena.infrastructure.configuration.usecases.AppointmentUseCaseConfig;
 import java.time.LocalDate;
 import java.util.List;
 
-public class AppointmentController implements AppointmentAPI {
+public final class AppointmentController implements AppointmentAPI {
 
     private final AppointmentUseCaseConfig useCases;
 
@@ -75,9 +76,7 @@ public class AppointmentController implements AppointmentAPI {
                 input.reference("patient", request.patientId(), PatientID::from),
                 input.reference("doctor", request.doctorId(), DoctorID::from),
                 input.reference("nurse", request.nurseId(), NurseID::from),
-                request.urgency() == null
-                        ? null
-                        : UrgencyStatus.valueOf(request.urgency().name()),
+                Values.convert(request.urgency(), UrgencyStatus.class),
                 FormInput.text(request.symptoms()));
         input.throwIfError(message);
         return schedule;

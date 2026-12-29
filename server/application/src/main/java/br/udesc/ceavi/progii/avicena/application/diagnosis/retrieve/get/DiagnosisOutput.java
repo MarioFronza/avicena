@@ -11,10 +11,10 @@ public record DiagnosisOutput(
 
     public static DiagnosisOutput from(Diagnosis diagnosis) {
         return new DiagnosisOutput(
-                diagnosis.getId(),
-                diagnosis.getAppointmentId(),
-                diagnosis.getVitalSigns(),
-                diagnosis.getNotes(),
-                diagnosis.getConclusion());
+                diagnosis.id(),
+                diagnosis.appointmentId(),
+                diagnosis.vitalSigns(),
+                diagnosis.notes(),
+                diagnosis.conclusion());
     }
 }

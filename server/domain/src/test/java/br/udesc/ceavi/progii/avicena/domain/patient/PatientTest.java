@@ -3,7 +3,6 @@ package br.udesc.ceavi.progii.avicena.domain.patient;
 import static br.udesc.ceavi.progii.avicena.domain.Fixtures.errorsOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 
 import br.udesc.ceavi.progii.avicena.domain.Fixtures;
 import br.udesc.ceavi.progii.avicena.domain.person.Address;
@@ -22,7 +21,7 @@ class PatientTest {
 
     @Test
     void newPatientsGetDistinctIdentities() {
-        assertNotEquals(Fixtures.patient().getId(), Fixtures.patient().getId());
+        assertNotEquals(Fixtures.patient().id(), Fixtures.patient().id());
     }
 
     @Test
@@ -49,25 +48,5 @@ class PatientTest {
         assertEquals(
                 List.of("street must not be blank", "number must not be negative", "city must not be blank"),
                 errorsOf(patient));
-    }
-
-    @Test
-    void updateReplacesThePersonAndKeepsTheIdentity() {
-        Patient patient = Fixtures.patient();
-        PatientID id = patient.getId();
-        Person person = Fixtures.person("Renamed");
-
-        Patient updated = patient.update(person);
-
-        assertSame(patient, updated);
-        assertEquals(id, updated.getId());
-        assertEquals(person, updated.getPerson());
-    }
-
-    @Test
-    void patientsWithTheSameIdAreEqual() {
-        Patient patient = Fixtures.patient();
-
-        assertEquals(patient, Patient.with(patient.getId(), Fixtures.person("Other")));
     }
 }

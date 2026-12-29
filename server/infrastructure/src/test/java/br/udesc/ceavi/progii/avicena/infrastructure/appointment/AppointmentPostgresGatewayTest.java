@@ -29,73 +29,73 @@ import org.junit.jupiter.api.Test;
 class AppointmentPostgresGatewayTest {
 
     private final AppointmentPostgresGateway appointments = new AppointmentPostgresGateway(TestDatabase.dsl());
-    private final Patient patient = new PatientPostgresGateway(TestDatabase.dsl()).create(Fixtures.patient());
-    private final Doctor doctor = new DoctorPostgresGateway(TestDatabase.dsl()).create(Fixtures.doctor());
-    private final Nurse nurse = new NursePostgresGateway(TestDatabase.dsl()).create(Fixtures.nurse());
+    private final Patient patient =
+            PatientPostgresGateway.using(TestDatabase.dsl()).create(Fixtures.patient());
+    private final Doctor doctor =
+            DoctorPostgresGateway.using(TestDatabase.dsl()).create(Fixtures.doctor());
+    private final Nurse nurse = NursePostgresGateway.using(TestDatabase.dsl()).create(Fixtures.nurse());
 
     @Test
     void createKeepsTheScheduleAndAttendees() {
-        Appointment appointment = Appointment.newAppointment(new Schedule(
-                Fixtures.MORNING, patient.getId(), doctor.getId(), nurse.getId(), UrgencyStatus.EMERGENCY, "Pain"));
+        Appointment appointment = Appointment.newAppointment(
+                new Schedule(Fixtures.MORNING, patient.id(), doctor.id(), nurse.id(), UrgencyStatus.EMERGENCY, "Pain"));
 
         appointments.create(appointment);
 
         assertEquals(
-                appointment.getSchedule(),
-                appointments.findById(appointment.getId()).orElseThrow().getSchedule());
+                appointment.schedule(),
+                appointments.findById(appointment.id()).orElseThrow().schedule());
     }
 
     @Test
     void updateReschedulesAndChangesAttendees() {
-        Appointment appointment = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
-        Schedule schedule = new Schedule(
-                Fixtures.MORNING.plusDays(2), patient.getId(), null, nurse.getId(), UrgencyStatus.URGENT, null);
+        Appointment appointment = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
+        Schedule schedule =
+                new Schedule(Fixtures.MORNING.plusDays(2), patient.id(), null, nurse.id(), UrgencyStatus.URGENT, null);
 
-        appointments.update(Appointment.with(appointment.getId(), schedule));
+        appointments.update(new Appointment(appointment.id(), schedule));
 
         assertEquals(
-                schedule,
-                appointments.findById(appointment.getId()).orElseThrow().getSchedule());
+                schedule, appointments.findById(appointment.id()).orElseThrow().schedule());
     }
 
     @Test
     void updateFailsForAMissingAppointment() {
         assertThrows(
-                NotFoundException.class,
-                () -> appointments.update(Fixtures.appointment(patient.getId(), doctor.getId())));
+                NotFoundException.class, () -> appointments.update(Fixtures.appointment(patient.id(), doctor.id())));
     }
 
     @Test
     void findByDateAndPatientOrderByTime() {
         Appointment late = appointments.create(Appointment.newAppointment(new Schedule(
-                Fixtures.MORNING.plusHours(5), patient.getId(), doctor.getId(), null, UrgencyStatus.URGENT, null)));
-        Appointment early = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
+                Fixtures.MORNING.plusHours(5), patient.id(), doctor.id(), null, UrgencyStatus.URGENT, null)));
+        Appointment early = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
         Appointment tomorrow = appointments.create(Appointment.newAppointment(new Schedule(
-                Fixtures.MORNING.plusDays(1), patient.getId(), doctor.getId(), null, UrgencyStatus.URGENT, null)));
+                Fixtures.MORNING.plusDays(1), patient.id(), doctor.id(), null, UrgencyStatus.URGENT, null)));
 
         assertEquals(List.of(early, late), appointments.findByDate(Fixtures.MORNING.toLocalDate()));
-        assertEquals(List.of(early, late, tomorrow), appointments.findByPatient(patient.getId()));
+        assertEquals(List.of(early, late, tomorrow), appointments.findByPatient(patient.id()));
         assertEquals(List.of(), appointments.findByPatient(PatientID.unique()));
     }
 
     @Test
     void existsByAttendee() {
-        appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
+        appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
 
-        assertTrue(appointments.existsByPatient(patient.getId()));
-        assertTrue(appointments.existsByDoctor(doctor.getId()));
-        assertFalse(appointments.existsByNurse(nurse.getId()));
+        assertTrue(appointments.existsByPatient(patient.id()));
+        assertTrue(appointments.existsByDoctor(doctor.id()));
+        assertFalse(appointments.existsByNurse(nurse.id()));
         assertFalse(appointments.existsByDoctor(DoctorID.unique()));
         assertFalse(appointments.existsByNurse(NurseID.unique()));
     }
 
     @Test
     void deleteRemovesTheAppointment() {
-        Appointment appointment = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
+        Appointment appointment = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
 
-        appointments.deleteById(appointment.getId());
+        appointments.deleteById(appointment.id());
         appointments.deleteById(AppointmentID.unique());
 
-        assertTrue(appointments.findById(appointment.getId()).isEmpty());
+        assertTrue(appointments.findById(appointment.id()).isEmpty());
     }
 }

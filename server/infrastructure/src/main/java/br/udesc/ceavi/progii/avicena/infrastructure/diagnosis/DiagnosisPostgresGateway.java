@@ -11,14 +11,17 @@ import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisGateway;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisID;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.VitalSigns;
 import br.udesc.ceavi.progii.avicena.domain.exceptions.NotFoundException;
+import br.udesc.ceavi.progii.avicena.infrastructure.persistence.Columns;
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.Optional;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.jooq.Record;
 import org.jooq.impl.DSL;
 
-public class DiagnosisPostgresGateway implements DiagnosisGateway {
+public final class DiagnosisPostgresGateway implements DiagnosisGateway {
 
     private final DSLContext dsl;
 
@@ -30,29 +33,15 @@ public class DiagnosisPostgresGateway implements DiagnosisGateway {
     public Diagnosis create(Diagnosis diagnosis) {
         dsl.transaction(configuration -> {
             DSLContext tx = DSL.using(configuration);
-            Conclusion conclusion = diagnosis.getConclusion();
             long finalDiagnosisId = tx.insertInto(FINAL_DIAGNOSES)
-                    .set(FINAL_DIAGNOSES.DISEASE, conclusion.disease())
-                    .set(FINAL_DIAGNOSES.MEDICATIONS, conclusion.medications())
-                    .set(FINAL_DIAGNOSES.EXAM_NOTES, conclusion.examNotes())
-                    .set(FINAL_DIAGNOSES.FINAL_DESCRIPTION, conclusion.description())
+                    .set(conclusionColumns(diagnosis.conclusion()))
                     .returning(FINAL_DIAGNOSES.ID)
                     .fetchSingle(FINAL_DIAGNOSES.ID);
-            VitalSigns vitalSigns = diagnosis.getVitalSigns();
             tx.insertInto(DIAGNOSES)
-                    .set(DIAGNOSES.EXTERNAL_ID, diagnosis.getId().value())
-                    .set(
-                            DIAGNOSES.APPOINTMENT_ID,
-                            DSL.field(DSL.select(APPOINTMENTS.ID)
-                                    .from(APPOINTMENTS)
-                                    .where(APPOINTMENTS.EXTERNAL_ID.eq(
-                                            diagnosis.getAppointmentId().value()))))
+                    .set(diagnosisColumns(diagnosis))
+                    .set(DIAGNOSES.EXTERNAL_ID, diagnosis.id().value())
+                    .set(DIAGNOSES.APPOINTMENT_ID, appointmentKey(diagnosis.appointmentId()))
                     .set(DIAGNOSES.FINAL_DIAGNOSIS_ID, finalDiagnosisId)
-                    .set(DIAGNOSES.BLOOD_PRESSURE, toFloat(vitalSigns.bloodPressure()))
-                    .set(DIAGNOSES.TEMPERATURE, vitalSigns.temperature())
-                    .set(DIAGNOSES.HEIGHT, vitalSigns.height())
-                    .set(DIAGNOSES.WEIGHT, vitalSigns.weight())
-                    .set(DIAGNOSES.NOTES, diagnosis.getNotes())
                     .execute();
         });
         return diagnosis;
@@ -62,24 +51,15 @@ public class DiagnosisPostgresGateway implements DiagnosisGateway {
     public Diagnosis update(Diagnosis diagnosis) {
         dsl.transaction(configuration -> {
             DSLContext tx = DSL.using(configuration);
-            VitalSigns vitalSigns = diagnosis.getVitalSigns();
-            Long finalDiagnosisId = tx.update(DIAGNOSES)
-                    .set(DIAGNOSES.BLOOD_PRESSURE, toFloat(vitalSigns.bloodPressure()))
-                    .set(DIAGNOSES.TEMPERATURE, vitalSigns.temperature())
-                    .set(DIAGNOSES.HEIGHT, vitalSigns.height())
-                    .set(DIAGNOSES.WEIGHT, vitalSigns.weight())
-                    .set(DIAGNOSES.NOTES, diagnosis.getNotes())
+            long finalDiagnosisId = tx.update(DIAGNOSES)
+                    .set(diagnosisColumns(diagnosis))
                     .set(DIAGNOSES.UPDATED_AT, DSL.currentLocalDateTime())
-                    .where(DIAGNOSES.EXTERNAL_ID.eq(diagnosis.getId().value()))
+                    .where(DIAGNOSES.EXTERNAL_ID.eq(diagnosis.id().value()))
                     .returning(DIAGNOSES.FINAL_DIAGNOSIS_ID)
                     .fetchOptional(DIAGNOSES.FINAL_DIAGNOSIS_ID)
-                    .orElseThrow(() -> NotFoundException.with(Diagnosis.class, diagnosis.getId()));
-            Conclusion conclusion = diagnosis.getConclusion();
+                    .orElseThrow(() -> NotFoundException.with(Diagnosis.class, diagnosis.id()));
             tx.update(FINAL_DIAGNOSES)
-                    .set(FINAL_DIAGNOSES.DISEASE, conclusion.disease())
-                    .set(FINAL_DIAGNOSES.MEDICATIONS, conclusion.medications())
-                    .set(FINAL_DIAGNOSES.EXAM_NOTES, conclusion.examNotes())
-                    .set(FINAL_DIAGNOSES.FINAL_DESCRIPTION, conclusion.description())
+                    .set(conclusionColumns(diagnosis.conclusion()))
                     .set(FINAL_DIAGNOSES.UPDATED_AT, DSL.currentLocalDateTime())
                     .where(FINAL_DIAGNOSES.ID.eq(finalDiagnosisId))
                     .execute();
@@ -124,13 +104,40 @@ public class DiagnosisPostgresGateway implements DiagnosisGateway {
                 .fetchOptional(DiagnosisPostgresGateway::toDiagnosis);
     }
 
+    private static Map<Field<?>, Object> diagnosisColumns(Diagnosis diagnosis) {
+        VitalSigns vitalSigns = diagnosis.vitalSigns();
+        return Columns.with(
+                        DIAGNOSES.BLOOD_PRESSURE,
+                        Optional.ofNullable(vitalSigns.bloodPressure())
+                                .map(BigDecimal::floatValue)
+                                .orElse(null))
+                .and(DIAGNOSES.TEMPERATURE, vitalSigns.temperature())
+                .and(DIAGNOSES.HEIGHT, vitalSigns.height())
+                .and(DIAGNOSES.WEIGHT, vitalSigns.weight())
+                .and(DIAGNOSES.NOTES, diagnosis.notes())
+                .map();
+    }
+
+    private static Map<Field<?>, Object> conclusionColumns(Conclusion conclusion) {
+        return Columns.with(FINAL_DIAGNOSES.DISEASE, conclusion.disease())
+                .and(FINAL_DIAGNOSES.MEDICATIONS, conclusion.medications())
+                .and(FINAL_DIAGNOSES.EXAM_NOTES, conclusion.examNotes())
+                .and(FINAL_DIAGNOSES.FINAL_DESCRIPTION, conclusion.description())
+                .map();
+    }
+
+    private static Field<Long> appointmentKey(AppointmentID id) {
+        return DSL.field(DSL.select(APPOINTMENTS.ID).from(APPOINTMENTS).where(APPOINTMENTS.EXTERNAL_ID.eq(id.value())));
+    }
+
     private static Diagnosis toDiagnosis(Record row) {
-        Float bloodPressure = row.get(DIAGNOSES.BLOOD_PRESSURE);
-        return Diagnosis.with(
+        return new Diagnosis(
                 new DiagnosisID(row.get(DIAGNOSES.EXTERNAL_ID)),
                 new AppointmentID(row.get(APPOINTMENTS.EXTERNAL_ID)),
                 new VitalSigns(
-                        bloodPressure == null ? null : new BigDecimal(bloodPressure.toString()),
+                        Optional.ofNullable(row.get(DIAGNOSES.BLOOD_PRESSURE))
+                                .map(value -> new BigDecimal(value.toString()))
+                                .orElse(null),
                         row.get(DIAGNOSES.TEMPERATURE),
                         row.get(DIAGNOSES.HEIGHT),
                         row.get(DIAGNOSES.WEIGHT)),
@@ -140,9 +147,5 @@ public class DiagnosisPostgresGateway implements DiagnosisGateway {
                         row.get(FINAL_DIAGNOSES.MEDICATIONS),
                         row.get(FINAL_DIAGNOSES.EXAM_NOTES),
                         row.get(FINAL_DIAGNOSES.FINAL_DESCRIPTION)));
-    }
-
-    private static Float toFloat(BigDecimal value) {
-        return value == null ? null : value.floatValue();
     }
 }

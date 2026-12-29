@@ -26,8 +26,8 @@ class UserPostgresGatewayTest {
     void createKeepsTheUserAndRoles() {
         User user = users.create(User.newUser("ana", "hash", Set.of(Role.DOCTOR, Role.ADMIN)));
 
-        assertSame(user, users.findById(user.getId()).orElseThrow());
-        assertSame(user, users.findByUsername("ana").orElseThrow());
+        assertEquals(user, users.findById(user.id()).orElseThrow());
+        assertEquals(user, users.findByUsername("ana").orElseThrow());
         assertTrue(users.existsAny());
     }
 
@@ -45,9 +45,11 @@ class UserPostgresGatewayTest {
     void updateReplacesRolesStatusAndPassword() {
         User user = users.create(User.newUser("ana", "hash", Set.of(Role.DOCTOR)));
 
-        users.update(user.update(Set.of(Role.NURSE, Role.RECEPTIONIST), false).changePassword("new"));
+        User changed = user.update(Set.of(Role.NURSE, Role.RECEPTIONIST), false).withPassword("new");
 
-        assertSame(user, users.findById(user.getId()).orElseThrow());
+        users.update(changed);
+
+        assertEquals(changed, users.findById(user.id()).orElseThrow());
         assertThrows(NotFoundException.class, () -> users.update(User.newUser("bob", "x", Set.of(Role.NURSE))));
     }
 
@@ -67,17 +69,9 @@ class UserPostgresGatewayTest {
     void deleteRemovesTheUserAndRoles() {
         User user = users.create(User.newUser("ana", "hash", Set.of(Role.DOCTOR)));
 
-        users.deleteById(user.getId());
+        users.deleteById(user.id());
 
-        assertTrue(users.findById(user.getId()).isEmpty());
+        assertTrue(users.findById(user.id()).isEmpty());
         assertFalse(users.existsAny());
-    }
-
-    private static void assertSame(User expected, User actual) {
-        assertEquals(expected.getId(), actual.getId());
-        assertEquals(expected.getUsername(), actual.getUsername());
-        assertEquals(expected.getPasswordHash(), actual.getPasswordHash());
-        assertEquals(expected.isActive(), actual.isActive());
-        assertEquals(expected.getRoles(), actual.getRoles());
     }
 }

@@ -16,9 +16,7 @@ import br.udesc.ceavi.progii.avicena.application.appointment.update.DefaultUpdat
 import br.udesc.ceavi.progii.avicena.application.appointment.update.UpdateAppointmentCommand;
 import br.udesc.ceavi.progii.avicena.application.support.InMemoryAppointmentGateway;
 import br.udesc.ceavi.progii.avicena.application.support.InMemoryDiagnosisGateway;
-import br.udesc.ceavi.progii.avicena.application.support.InMemoryDoctorGateway;
-import br.udesc.ceavi.progii.avicena.application.support.InMemoryNurseGateway;
-import br.udesc.ceavi.progii.avicena.application.support.InMemoryPatientGateway;
+import br.udesc.ceavi.progii.avicena.application.support.InMemoryPeopleGateway;
 import br.udesc.ceavi.progii.avicena.domain.Fixtures;
 import br.udesc.ceavi.progii.avicena.domain.appointment.Appointment;
 import br.udesc.ceavi.progii.avicena.domain.appointment.Schedule;
@@ -39,26 +37,27 @@ class AppointmentUseCasesTest {
 
     private final InMemoryAppointmentGateway appointments = new InMemoryAppointmentGateway();
     private final InMemoryDiagnosisGateway diagnoses = new InMemoryDiagnosisGateway();
-    private final InMemoryPatientGateway patients = new InMemoryPatientGateway();
-    private final InMemoryDoctorGateway doctors = new InMemoryDoctorGateway();
-    private final InMemoryNurseGateway nurses = new InMemoryNurseGateway();
+    private final InMemoryPeopleGateway<Patient, PatientID> patients = new InMemoryPeopleGateway<>();
+    private final InMemoryPeopleGateway<Doctor, DoctorID> doctors = new InMemoryPeopleGateway<>();
+    private final InMemoryPeopleGateway<Nurse, NurseID> nurses = new InMemoryPeopleGateway<>();
+    private final Attendance attendance = new Attendance(patients, doctors, nurses);
     private final Patient patient = patients.create(Fixtures.patient());
     private final Doctor doctor = doctors.create(Fixtures.doctor());
     private final Nurse nurse = nurses.create(Fixtures.nurse());
 
     @Test
     void createSchedulesAnAppointmentWithKnownAttendees() {
-        var useCase = new DefaultCreateAppointmentUseCase(appointments, patients, doctors, nurses);
-        Schedule schedule = Fixtures.schedule(patient.getId(), doctor.getId());
+        var useCase = new DefaultCreateAppointmentUseCase(appointments, attendance);
+        Schedule schedule = Fixtures.schedule(patient.id(), doctor.id());
 
         var output = useCase.execute(new CreateAppointmentCommand(schedule));
 
-        assertEquals(schedule, appointments.findById(output.id()).orElseThrow().getSchedule());
+        assertEquals(schedule, appointments.findById(output.id()).orElseThrow().schedule());
     }
 
     @Test
     void createRejectsAttendeesThatDoNotExist() {
-        var useCase = new DefaultCreateAppointmentUseCase(appointments, patients, doctors, nurses);
+        var useCase = new DefaultCreateAppointmentUseCase(appointments, attendance);
         Schedule schedule = new Schedule(
                 Fixtures.MORNING, PatientID.unique(), DoctorID.unique(), NurseID.unique(), UrgencyStatus.URGENT, null);
 
@@ -75,44 +74,43 @@ class AppointmentUseCasesTest {
 
     @Test
     void updateReschedulesTheAppointment() {
-        Appointment appointment = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
-        var useCase = new DefaultUpdateAppointmentUseCase(appointments, patients, doctors, nurses);
+        Appointment appointment = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
+        var useCase = new DefaultUpdateAppointmentUseCase(appointments, attendance);
         Schedule schedule = new Schedule(
-                Fixtures.MORNING.plusDays(1), patient.getId(), null, nurse.getId(), UrgencyStatus.EMERGENCY, "Cough");
+                Fixtures.MORNING.plusDays(1), patient.id(), null, nurse.id(), UrgencyStatus.EMERGENCY, "Cough");
 
-        useCase.execute(new UpdateAppointmentCommand(appointment.getId(), schedule));
+        useCase.execute(new UpdateAppointmentCommand(appointment.id(), schedule));
 
         assertEquals(
-                schedule,
-                appointments.findById(appointment.getId()).orElseThrow().getSchedule());
+                schedule, appointments.findById(appointment.id()).orElseThrow().schedule());
     }
 
     @Test
     void deleteRefusesAnAppointmentWithADiagnosis() {
-        Appointment appointment = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
+        Appointment appointment = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
         diagnoses.create(Fixtures.diagnosis(appointment));
         var useCase = new DefaultDeleteAppointmentUseCase(appointments, diagnoses);
 
-        assertThrows(DomainException.class, () -> useCase.execute(appointment.getId()));
-        assertTrue(appointments.findById(appointment.getId()).isPresent());
+        assertThrows(DomainException.class, () -> useCase.execute(appointment.id()));
+        assertTrue(appointments.findById(appointment.id()).isPresent());
     }
 
     @Test
     void deleteRemovesAnAppointmentWithoutDiagnosis() {
-        Appointment appointment = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
+        Appointment appointment = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
 
-        new DefaultDeleteAppointmentUseCase(appointments, diagnoses).execute(appointment.getId());
+        new DefaultDeleteAppointmentUseCase(appointments, diagnoses).execute(appointment.id());
 
-        assertTrue(appointments.findById(appointment.getId()).isEmpty());
+        assertTrue(appointments.findById(appointment.id()).isEmpty());
     }
 
     @Test
     void getNamesThePeopleInvolved() {
-        Appointment appointment = appointments.create(Appointment.newAppointment(new Schedule(
-                Fixtures.MORNING, patient.getId(), doctor.getId(), nurse.getId(), UrgencyStatus.URGENT, null)));
+        Appointment appointment = appointments.create(Appointment.newAppointment(
+                new Schedule(Fixtures.MORNING, patient.id(), doctor.id(), nurse.id(), UrgencyStatus.URGENT, null)));
 
-        AppointmentOutput output = new DefaultGetAppointmentByIdUseCase(appointments, patients, doctors, nurses)
-                .execute(appointment.getId());
+        AppointmentOutput output =
+                new DefaultGetAppointmentByIdUseCase(appointments, attendance).execute(appointment.id());
 
         assertEquals("Ana Patient", output.patientName());
         assertEquals("Bruno Doctor", output.doctorName());
@@ -122,16 +120,16 @@ class AppointmentUseCasesTest {
     @Test
     void listReturnsTheAppointmentsOfADayInTimeOrder() {
         Appointment late = appointments.create(Appointment.newAppointment(new Schedule(
-                Fixtures.MORNING.plusHours(3), patient.getId(), doctor.getId(), null, UrgencyStatus.URGENT, null)));
-        Appointment early = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
+                Fixtures.MORNING.plusHours(3), patient.id(), doctor.id(), null, UrgencyStatus.URGENT, null)));
+        Appointment early = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
         appointments.create(Appointment.newAppointment(new Schedule(
-                Fixtures.MORNING.plusDays(1), patient.getId(), doctor.getId(), null, UrgencyStatus.URGENT, null)));
-        var useCase = new DefaultListAppointmentsUseCase(appointments, patients, doctors, nurses);
+                Fixtures.MORNING.plusDays(1), patient.id(), doctor.id(), null, UrgencyStatus.URGENT, null)));
+        var useCase = new DefaultListAppointmentsUseCase(appointments, attendance);
 
         List<AppointmentListOutput> day = useCase.execute(ListAppointmentsCommand.on(Fixtures.MORNING.toLocalDate()));
 
         assertEquals(
-                List.of(early.getId(), late.getId()),
+                List.of(early.id(), late.id()),
                 day.stream().map(AppointmentListOutput::id).toList());
         assertEquals("Bruno Doctor", day.getFirst().doctorName());
     }
@@ -139,14 +137,14 @@ class AppointmentUseCasesTest {
     @Test
     void listReturnsTheHistoryOfAPatient() {
         Patient other = patients.create(Fixtures.patient());
-        Appointment mine = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
-        appointments.create(Fixtures.appointment(other.getId(), doctor.getId()));
-        var useCase = new DefaultListAppointmentsUseCase(appointments, patients, doctors, nurses);
+        Appointment mine = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
+        appointments.create(Fixtures.appointment(other.id(), doctor.id()));
+        var useCase = new DefaultListAppointmentsUseCase(appointments, attendance);
 
-        List<AppointmentListOutput> history = useCase.execute(ListAppointmentsCommand.of(patient.getId()));
+        List<AppointmentListOutput> history = useCase.execute(ListAppointmentsCommand.of(patient.id()));
 
         assertEquals(
-                List.of(mine.getId()),
+                List.of(mine.id()),
                 history.stream().map(AppointmentListOutput::id).toList());
     }
 }

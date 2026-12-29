@@ -2,40 +2,37 @@ package br.udesc.ceavi.progii.avicena.domain.user;
 
 import br.udesc.ceavi.progii.avicena.domain.AggregateRoot;
 import br.udesc.ceavi.progii.avicena.domain.validation.ValidationHandler;
+import br.udesc.ceavi.progii.avicena.domain.validation.Validator;
 import java.util.Set;
 
-public class User extends AggregateRoot<UserID> {
+public record User(UserID id, String username, String passwordHash, boolean active, Set<Role> roles)
+        implements AggregateRoot<UserID> {
 
-    private final String username;
-    private String passwordHash;
-    private boolean active;
-    private Set<Role> roles;
+    private static final int MAX_LENGTH = 255;
+    private static final int MIN_PASSWORD_LENGTH = 8;
 
-    private User(UserID id, String username, String passwordHash, boolean active, Set<Role> roles) {
-        super(id);
-        this.username = username;
-        this.passwordHash = passwordHash;
-        this.active = active;
-        this.roles = roles == null ? Set.of() : Set.copyOf(roles);
+    public User {
+        roles = roles == null ? Set.of() : Set.copyOf(roles);
     }
 
     public static User newUser(String username, String passwordHash, Set<Role> roles) {
         return new User(UserID.unique(), username == null ? null : username.trim(), passwordHash, true, roles);
     }
 
-    public static User with(UserID id, String username, String passwordHash, boolean active, Set<Role> roles) {
-        return new User(id, username, passwordHash, active, roles);
+    public static void validatePassword(String password, ValidationHandler handler) {
+        Validator.on(handler)
+                .check(
+                        password != null && password.length() >= MIN_PASSWORD_LENGTH,
+                        "password",
+                        "must have at least " + MIN_PASSWORD_LENGTH + " characters");
     }
 
     public User update(Set<Role> roles, boolean active) {
-        this.roles = roles == null ? Set.of() : Set.copyOf(roles);
-        this.active = active;
-        return this;
+        return new User(id, username, passwordHash, active, roles);
     }
 
-    public User changePassword(String passwordHash) {
-        this.passwordHash = passwordHash;
-        return this;
+    public User withPassword(String passwordHash) {
+        return new User(id, username, passwordHash, active, roles);
     }
 
     public boolean can(Role role) {
@@ -44,22 +41,12 @@ public class User extends AggregateRoot<UserID> {
 
     @Override
     public void validate(ValidationHandler handler) {
-        new UserValidator(this, handler).validate();
-    }
-
-    public String getUsername() {
-        return username;
-    }
-
-    public String getPasswordHash() {
-        return passwordHash;
-    }
-
-    public boolean isActive() {
-        return active;
-    }
-
-    public Set<Role> getRoles() {
-        return roles;
+        Validator.on(handler)
+                .notBlank("username", username, MAX_LENGTH)
+                .check(
+                        username == null || username.chars().noneMatch(Character::isWhitespace),
+                        "username",
+                        "must not contain spaces")
+                .check(!roles.isEmpty(), "roles", "must have at least one role");
     }
 }

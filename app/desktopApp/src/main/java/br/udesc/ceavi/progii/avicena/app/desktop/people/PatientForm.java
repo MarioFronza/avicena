@@ -2,16 +2,13 @@ package br.udesc.ceavi.progii.avicena.app.desktop.people;
 
 import br.udesc.ceavi.progii.avicena.api.patient.PatientRequest;
 import br.udesc.ceavi.progii.avicena.api.patient.PatientResponse;
+import br.udesc.ceavi.progii.avicena.app.desktop.people.PersonForm.Fields;
 
-public class PatientForm extends PersonForm<PatientRequest, PatientResponse> {
+public final class PatientForm {
 
-    @Override
-    public PatientRequest request() {
-        return new PatientRequest(person.data());
-    }
+    private PatientForm() {}
 
-    @Override
-    public void fill(PatientResponse response) {
-        person.fill(response.person());
+    public static PersonForm<PatientRequest, PatientResponse> create() {
+        return new PersonForm<>(PatientResponse::person, form -> new Fields<>(PatientRequest::new, response -> {}));
     }
 }

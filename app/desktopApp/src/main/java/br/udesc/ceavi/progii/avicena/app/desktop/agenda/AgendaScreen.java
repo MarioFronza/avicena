@@ -2,7 +2,6 @@ package br.udesc.ceavi.progii.avicena.app.desktop.agenda;
 
 import br.udesc.ceavi.progii.avicena.api.AvicenaApi;
 import br.udesc.ceavi.progii.avicena.api.appointment.AppointmentSummary;
-import br.udesc.ceavi.progii.avicena.api.diagnosis.DiagnosisRequest;
 import br.udesc.ceavi.progii.avicena.api.diagnosis.DiagnosisResponse;
 import br.udesc.ceavi.progii.avicena.api.diagnosis.PrescriptionDocument;
 import br.udesc.ceavi.progii.avicena.api.session.Session;
@@ -11,27 +10,28 @@ import br.udesc.ceavi.progii.avicena.app.Permissions;
 import br.udesc.ceavi.progii.avicena.app.Section;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Dialogs;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.FormSubmission;
+import br.udesc.ceavi.progii.avicena.app.desktop.components.Inputs;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.RecordTable;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.RecordTable.Column;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Screen;
+import br.udesc.ceavi.progii.avicena.app.desktop.components.ScreenFrame;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 
-public class AgendaScreen extends Screen {
+public final class AgendaScreen implements Screen {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -43,41 +43,35 @@ public class AgendaScreen extends Screen {
     private final JLabel day = new JLabel();
     private final JLabel empty = new JLabel("No appointments on this day.");
     private final RecordTable<AppointmentSummary> table = new RecordTable<>(List.of(
-            new Column<>("Time", appointment -> TIME.format(appointment.scheduledAt())),
-            new Column<>("Patient", AppointmentSummary::patientName),
-            new Column<>("Attended by", AgendaScreen::careTeam),
-            new Column<>("Urgency", AppointmentSummary::urgency),
-            new Column<>("Symptoms", AppointmentSummary::symptoms)));
+                    new Column<>("Time", appointment -> TIME.format(appointment.scheduledAt())),
+                    new Column<>("Patient", AppointmentSummary::patientName),
+                    new Column<>("Attended by", AgendaScreen::careTeam),
+                    new Column<>("Urgency", AppointmentSummary::urgency),
+                    new Column<>("Symptoms", AppointmentSummary::symptoms)))
+            .render(3, UrgencyRenderer.create())
+            .maxWidth(0, 80);
+    private final ScreenFrame frame;
 
     public AgendaScreen(AvicenaApi api, Session session, Agenda agenda, Dialogs dialogs) {
-        super("Agenda");
         this.api = api;
         this.session = session;
         this.permissions = new Permissions(session);
         this.agenda = agenda;
         this.dialogs = dialogs;
+        this.frame = new ScreenFrame("Agenda", body());
         boolean editable = permissions.canEdit(Section.AGENDA);
-        if (permissions.canPrescribe()) action("Prescription", () -> selected(this::prescribe));
-        if (permissions.canDiagnose()) action("Diagnosis", () -> selected(this::diagnose));
-        if (editable) {
-            action("Delete", () -> selected(this::delete));
-            action("Edit", () -> selected(this::edit));
-            primary(action("New appointment", this::create));
-        }
-        table.getColumnModel().getColumn(3).setCellRenderer(new UrgencyRenderer());
-        table.getColumnModel().getColumn(0).setMaxWidth(80);
-        table.onOpen(() -> selected(permissions.canDiagnose() ? this::diagnose : editable ? this::edit : id -> {}));
+        if (permissions.canPrescribe()) frame.action("Prescription", () -> selected(this::prescribe));
+        if (permissions.canDiagnose()) frame.action("Diagnosis", () -> selected(this::diagnose));
+        if (editable)
+            frame.action("Delete", () -> selected(this::delete))
+                    .action("Edit", () -> selected(this::edit))
+                    .primary("New appointment", this::create);
+        table.onOpen(() -> selected(opener(editable)));
+    }
 
-        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        navigation.add(button("‹", () -> show(agenda.previousDay())));
-        navigation.add(button("Today", () -> show(agenda.today())));
-        navigation.add(button("›", () -> show(agenda.nextDay())));
-        navigation.add(day);
-        JPanel center = new JPanel(new BorderLayout(0, 8));
-        center.add(navigation, BorderLayout.NORTH);
-        center.add(new JScrollPane(table), BorderLayout.CENTER);
-        center.add(empty, BorderLayout.SOUTH);
-        add(center, BorderLayout.CENTER);
+    @Override
+    public JComponent component() {
+        return frame.component();
     }
 
     @Override
@@ -96,12 +90,7 @@ public class AgendaScreen extends Screen {
     public void create() {
         FormSubmission.run(
                 () -> {
-                    AppointmentForm form = form();
-                    dialogs.edit(
-                            "New appointment",
-                            form,
-                            request -> api.appointments().create(request),
-                            null);
+                    dialogs.edit("New appointment", form(), api.appointments()::create, null);
                     refresh();
                 },
                 dialogs);
@@ -129,39 +118,58 @@ public class AgendaScreen extends Screen {
     }
 
     public void diagnose(String id) {
-        FormSubmission.run(
-                () -> {
-                    String patient = api.appointments().get(id).patientName();
-                    DiagnosisForm form = new DiagnosisForm(patient);
-                    Optional<DiagnosisResponse> existing = api.diagnoses().findByAppointment(id);
-                    existing.ifPresent(diagnosis -> form.fill(diagnosis.data()));
-                    dialogs.edit(
-                            "Diagnosis · " + patient,
-                            form,
-                            existing.<Consumer<DiagnosisRequest>>map(diagnosis ->
-                                            request -> api.diagnoses().update(diagnosis.id(), request))
-                                    .orElse(request -> api.diagnoses().create(id, request)),
-                            existing.<Runnable>map(
-                                            diagnosis -> () -> api.diagnoses().delete(diagnosis.id()))
-                                    .orElse(null));
-                },
-                dialogs);
+        FormSubmission.run(() -> diagnosis(id), dialogs);
     }
 
     public void prescribe(String id) {
         FormSubmission.run(
                 () -> {
                     PrescriptionDocument document = api.diagnoses().prescribe(id, session.userId());
-                    dialogs.saveFile(document.fileName()).ifPresent(file -> {
-                        try {
-                            Files.write(file, document.content());
-                        } catch (IOException e) {
-                            throw new UncheckedIOException(e);
-                        }
-                        dialogs.open(file);
-                    });
+                    dialogs.saveFile(document.fileName()).ifPresent(file -> save(document, file));
                 },
                 dialogs);
+    }
+
+    static String careTeam(AppointmentSummary appointment) {
+        return Stream.of(appointment.doctorName(), appointment.nurseName())
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining(", "));
+    }
+
+    private void diagnosis(String appointmentId) {
+        String patient = api.appointments().get(appointmentId).patientName();
+        String title = "Diagnosis · " + patient;
+        DiagnosisForm form = new DiagnosisForm(patient);
+        api.diagnoses()
+                .findByAppointment(appointmentId)
+                .ifPresentOrElse(
+                        diagnosis -> revise(title, form, diagnosis),
+                        () -> dialogs.edit(
+                                title, form, request -> api.diagnoses().create(appointmentId, request), null));
+    }
+
+    private void revise(String title, DiagnosisForm form, DiagnosisResponse diagnosis) {
+        form.fill(diagnosis.data());
+        dialogs.edit(
+                title,
+                form,
+                request -> api.diagnoses().update(diagnosis.id(), request),
+                () -> api.diagnoses().delete(diagnosis.id()));
+    }
+
+    private void save(PrescriptionDocument document, Path file) {
+        try {
+            Files.write(file, document.content());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        dialogs.open(file);
+    }
+
+    private Consumer<String> opener(boolean editable) {
+        if (permissions.canDiagnose()) return this::diagnose;
+        if (editable) return this::edit;
+        return id -> {};
     }
 
     private AppointmentForm form() {
@@ -172,6 +180,19 @@ public class AgendaScreen extends Screen {
                 agenda.date().atTime(9, 0));
     }
 
+    private JComponent body() {
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        navigation.add(Inputs.button("‹", () -> show(agenda.previousDay())));
+        navigation.add(Inputs.button("Today", () -> show(agenda.today())));
+        navigation.add(Inputs.button("›", () -> show(agenda.nextDay())));
+        navigation.add(day);
+        JPanel body = new JPanel(new BorderLayout(0, 8));
+        body.add(navigation, BorderLayout.NORTH);
+        body.add(table.component(), BorderLayout.CENTER);
+        body.add(empty, BorderLayout.SOUTH);
+        return body;
+    }
+
     private void selected(Consumer<String> action) {
         table.selected().map(AppointmentSummary::id).ifPresent(action);
     }
@@ -180,17 +201,5 @@ public class AgendaScreen extends Screen {
         table.show(appointments);
         day.setText(agenda.title());
         empty.setVisible(appointments.isEmpty());
-    }
-
-    private static JButton button(String label, Runnable action) {
-        JButton button = new JButton(label);
-        button.addActionListener(event -> action.run());
-        return button;
-    }
-
-    static String careTeam(AppointmentSummary appointment) {
-        return Stream.of(appointment.doctorName(), appointment.nurseName())
-                .filter(Objects::nonNull)
-                .collect(Collectors.joining(", "));
     }
 }

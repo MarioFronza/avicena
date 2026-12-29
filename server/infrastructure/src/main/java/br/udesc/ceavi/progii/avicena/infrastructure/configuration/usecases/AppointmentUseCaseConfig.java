@@ -1,5 +1,6 @@
 package br.udesc.ceavi.progii.avicena.infrastructure.configuration.usecases;
 
+import br.udesc.ceavi.progii.avicena.application.appointment.Attendance;
 import br.udesc.ceavi.progii.avicena.application.appointment.create.CreateAppointmentUseCase;
 import br.udesc.ceavi.progii.avicena.application.appointment.create.DefaultCreateAppointmentUseCase;
 import br.udesc.ceavi.progii.avicena.application.appointment.delete.DefaultDeleteAppointmentUseCase;
@@ -12,9 +13,6 @@ import br.udesc.ceavi.progii.avicena.application.appointment.update.DefaultUpdat
 import br.udesc.ceavi.progii.avicena.application.appointment.update.UpdateAppointmentUseCase;
 import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentGateway;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisGateway;
-import br.udesc.ceavi.progii.avicena.domain.doctor.DoctorGateway;
-import br.udesc.ceavi.progii.avicena.domain.nurse.NurseGateway;
-import br.udesc.ceavi.progii.avicena.domain.patient.PatientGateway;
 
 public record AppointmentUseCaseConfig(
         CreateAppointmentUseCase create,
@@ -24,16 +22,12 @@ public record AppointmentUseCaseConfig(
         ListAppointmentsUseCase list) {
 
     public static AppointmentUseCaseConfig of(
-            AppointmentGateway appointments,
-            DiagnosisGateway diagnoses,
-            PatientGateway patients,
-            DoctorGateway doctors,
-            NurseGateway nurses) {
+            AppointmentGateway appointments, DiagnosisGateway diagnoses, Attendance attendance) {
         return new AppointmentUseCaseConfig(
-                new DefaultCreateAppointmentUseCase(appointments, patients, doctors, nurses),
-                new DefaultUpdateAppointmentUseCase(appointments, patients, doctors, nurses),
+                new DefaultCreateAppointmentUseCase(appointments, attendance),
+                new DefaultUpdateAppointmentUseCase(appointments, attendance),
                 new DefaultDeleteAppointmentUseCase(appointments, diagnoses),
-                new DefaultGetAppointmentByIdUseCase(appointments, patients, doctors, nurses),
-                new DefaultListAppointmentsUseCase(appointments, patients, doctors, nurses));
+                new DefaultGetAppointmentByIdUseCase(appointments, attendance),
+                new DefaultListAppointmentsUseCase(appointments, attendance));
     }
 }

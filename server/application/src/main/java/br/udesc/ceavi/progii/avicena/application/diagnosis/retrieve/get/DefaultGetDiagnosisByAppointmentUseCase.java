@@ -4,7 +4,7 @@ import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentID;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisGateway;
 import java.util.Optional;
 
-public class DefaultGetDiagnosisByAppointmentUseCase extends GetDiagnosisByAppointmentUseCase {
+public final class DefaultGetDiagnosisByAppointmentUseCase implements GetDiagnosisByAppointmentUseCase {
 
     private final DiagnosisGateway diagnoses;
 

@@ -8,20 +8,25 @@ import java.time.ZoneId;
 import java.util.Calendar;
 import java.util.Date;
 import javax.swing.Box;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerDateModel;
 
-public class DateTimeInput extends JPanel {
+public final class DateTimeInput {
 
     private final JSpinner date = spinner("dd/MM/yyyy", Calendar.DAY_OF_MONTH);
     private final JSpinner time = spinner("HH:mm", Calendar.MINUTE);
+    private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
 
     public DateTimeInput() {
-        super(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        add(date);
-        add(Box.createHorizontalStrut(8));
-        add(time);
+        panel.add(date);
+        panel.add(Box.createHorizontalStrut(8));
+        panel.add(time);
+    }
+
+    public JComponent component() {
+        return panel;
     }
 
     public void set(LocalDateTime value) {
@@ -35,13 +40,6 @@ public class DateTimeInput extends JPanel {
         LocalTime hour =
                 toLocal((Date) time.getValue()).toLocalTime().withSecond(0).withNano(0);
         return day.atTime(hour);
-    }
-
-    @Override
-    public void setEnabled(boolean enabled) {
-        super.setEnabled(enabled);
-        date.setEnabled(enabled);
-        time.setEnabled(enabled);
     }
 
     private static LocalDateTime toLocal(Date value) {

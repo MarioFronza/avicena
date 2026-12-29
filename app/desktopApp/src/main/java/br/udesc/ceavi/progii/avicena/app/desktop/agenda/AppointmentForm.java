@@ -15,10 +15,10 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JTextArea;
 
-public class AppointmentForm implements EditorForm<AppointmentRequest> {
+public final class AppointmentForm implements EditorForm<AppointmentRequest> {
 
     private final Form form = new Form();
-    private final DateTimeInput scheduledAt;
+    private final DateTimeInput scheduledAt = new DateTimeInput();
     private final JComboBox<Option> patient;
     private final JComboBox<Option> doctor;
     private final JComboBox<Option> nurse;
@@ -27,7 +27,7 @@ public class AppointmentForm implements EditorForm<AppointmentRequest> {
 
     public AppointmentForm(List<Option> patients, List<Option> doctors, List<Option> nurses, LocalDateTime when) {
         form.section("Appointment");
-        scheduledAt = form.field("scheduledAt", "Date and time", new DateTimeInput());
+        form.field("scheduledAt", "Date and time", scheduledAt.component());
         scheduledAt.set(when);
         patient = form.field("patient", "Patient", Inputs.options(patients, true));
         urgency = form.field("urgency", "Urgency", Inputs.choice(Urgency.values(), false));
@@ -61,7 +61,7 @@ public class AppointmentForm implements EditorForm<AppointmentRequest> {
 
     @Override
     public JComponent component() {
-        return form;
+        return form.component();
     }
 
     @Override

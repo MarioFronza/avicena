@@ -11,70 +11,50 @@ import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 
-public class SignInPanel extends JPanel {
+public final class SignInPanel {
 
-    private final Authentication authentication;
     private final Consumer<Session> onSignIn;
-    private final boolean setup;
     private final Form form = new Form();
+    private final JPanel panel = new JPanel(new GridBagLayout());
+    private final JPasswordField confirmation = Inputs.password("");
     private final JTextField username;
     private final JPasswordField password;
-    private final JPasswordField confirmation;
     private final JButton submit;
+    private final Supplier<Session> attempt;
 
     public SignInPanel(Authentication authentication, boolean setup, Consumer<Session> onSignIn) {
-        super(new GridBagLayout());
-        this.authentication = authentication;
-        this.setup = setup;
         this.onSignIn = onSignIn;
         username = form.field("username", "Username", Inputs.text(setup ? "Administrator username" : ""));
         password = form.field("password", "Password", Inputs.password(setup ? "At least 8 characters" : ""));
-        confirmation = setup ? form.field("confirmation", "Confirm password", Inputs.password("")) : null;
-        submit = new JButton(setup ? "Create administrator" : "Sign in");
+        if (setup) form.field("confirmation", "Confirm password", confirmation);
+        attempt = setup
+                ? () -> authentication.setUp(username.getText(), secret(password), secret(confirmation))
+                : () -> authentication.signIn(username.getText(), secret(password));
+        submit = Inputs.button(setup ? "Create administrator" : "Sign in", this::submit);
         submit.putClientProperty("JButton.buttonType", "default");
-        submit.addActionListener(event -> submit());
+        panel.add(card(setup ? "Welcome! Create the first administrator to get started." : "Sign in to continue."));
+    }
 
-        JLabel title = new JLabel("Avicena", SwingConstants.CENTER);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, title.getFont().getSize2D() + 14));
-        JLabel subtitle = new JLabel(
-                setup ? "Welcome! Create the first administrator to get started." : "Sign in to continue.",
-                SwingConstants.CENTER);
-        JPanel card = new JPanel(new BorderLayout(0, 8));
-        card.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
-        JPanel header = new JPanel(new BorderLayout(0, 4));
-        header.add(title, BorderLayout.NORTH);
-        header.add(subtitle, BorderLayout.SOUTH);
-        header.setOpaque(false);
-        form.setOpaque(false);
-        card.add(header, BorderLayout.NORTH);
-        card.add(form, BorderLayout.CENTER);
-        card.add(submit, BorderLayout.SOUTH);
-        card.putClientProperty("FlatLaf.style", "arc: 16; background: lighten(@background,3%)");
-        add(card);
+    public JComponent component() {
+        return panel;
     }
 
     public void submit() {
         form.showErrors(Map.of());
-        String secret = new String(password.getPassword());
         try {
-            onSignIn.accept(
-                    setup
-                            ? authentication.setUp(username.getText(), secret, new String(confirmation.getPassword()))
-                            : authentication.signIn(username.getText(), secret));
+            onSignIn.accept(attempt.get());
         } catch (ApiException exception) {
-            Map<String, String> errors = FieldErrors.of(exception);
-            if (errors.isEmpty()) form.alert(exception.getMessage());
-            else form.showErrors(errors);
-            password.setText("");
-            if (confirmation != null) confirmation.setText("");
+            reject(exception);
         }
     }
 
@@ -96,5 +76,34 @@ public class SignInPanel extends JPanel {
 
     public String error() {
         return form.errorOf(null);
+    }
+
+    private void reject(ApiException exception) {
+        Map<String, String> errors = FieldErrors.of(exception);
+        if (errors.isEmpty()) form.alert(exception.getMessage());
+        else form.showErrors(errors);
+        password.setText("");
+        confirmation.setText("");
+    }
+
+    private JPanel card(String subtitle) {
+        JLabel title = new JLabel("Avicena", SwingConstants.CENTER);
+        title.setFont(title.getFont().deriveFont(Font.BOLD, title.getFont().getSize2D() + 14));
+        JPanel header = new JPanel(new BorderLayout(0, 4));
+        header.add(title, BorderLayout.NORTH);
+        header.add(new JLabel(subtitle, SwingConstants.CENTER), BorderLayout.SOUTH);
+        header.setOpaque(false);
+        form.component().setOpaque(false);
+        JPanel card = new JPanel(new BorderLayout(0, 8));
+        card.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+        card.add(header, BorderLayout.NORTH);
+        card.add(form.component(), BorderLayout.CENTER);
+        card.add(submit, BorderLayout.SOUTH);
+        card.putClientProperty("FlatLaf.style", "arc: 16; background: lighten(@background,3%)");
+        return card;
+    }
+
+    private static String secret(JPasswordField field) {
+        return new String(field.getPassword());
     }
 }

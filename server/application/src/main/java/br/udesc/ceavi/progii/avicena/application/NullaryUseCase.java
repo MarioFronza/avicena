@@ -1,6 +1,7 @@
 package br.udesc.ceavi.progii.avicena.application;
 
-public abstract class NullaryUseCase<OUT> {
+@FunctionalInterface
+public interface NullaryUseCase<OUT> {
 
-    public abstract OUT execute();
+    OUT execute();
 }

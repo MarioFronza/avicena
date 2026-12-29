@@ -5,6 +5,7 @@ import br.udesc.ceavi.progii.avicena.api.person.MaritalStatus;
 import br.udesc.ceavi.progii.avicena.api.person.PersonData;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Form;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Inputs;
+import java.util.Optional;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 
@@ -56,8 +57,8 @@ public final class PersonFields {
         cpf.setText(person.cpf());
         phone.setText(person.phone());
         maritalStatus.setSelectedItem(person.maritalStatus());
-        AddressData address =
-                person.address() == null ? new AddressData(null, null, null, null, null, null) : person.address();
+        AddressData address = Optional.ofNullable(person.address())
+                .orElseGet(() -> new AddressData(null, null, null, null, null, null));
         street.setText(address.street());
         number.setText(address.number());
         complement.setText(address.complement());

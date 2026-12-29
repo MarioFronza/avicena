@@ -8,6 +8,7 @@ import br.udesc.ceavi.progii.avicena.application.appointment.retrieve.list.Appoi
 import br.udesc.ceavi.progii.avicena.domain.Identifier;
 import br.udesc.ceavi.progii.avicena.domain.appointment.Schedule;
 import br.udesc.ceavi.progii.avicena.domain.appointment.UrgencyStatus;
+import br.udesc.ceavi.progii.avicena.infrastructure.api.Values;
 
 public final class AppointmentApiPresenter {
 
@@ -40,10 +41,10 @@ public final class AppointmentApiPresenter {
     }
 
     private static Urgency urgency(UrgencyStatus urgency) {
-        return Urgency.valueOf(urgency.name());
+        return Values.convert(urgency, Urgency.class);
     }
 
     private static String id(Identifier id) {
-        return id == null ? null : id.value().toString();
+        return Values.text(id);
     }
 }

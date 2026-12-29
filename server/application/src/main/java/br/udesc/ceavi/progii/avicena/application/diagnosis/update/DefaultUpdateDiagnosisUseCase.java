@@ -5,7 +5,7 @@ import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisGateway;
 import br.udesc.ceavi.progii.avicena.domain.exceptions.NotFoundException;
 import br.udesc.ceavi.progii.avicena.domain.validation.handler.Notification;
 
-public class DefaultUpdateDiagnosisUseCase extends UpdateDiagnosisUseCase {
+public final class DefaultUpdateDiagnosisUseCase implements UpdateDiagnosisUseCase {
 
     private final DiagnosisGateway diagnoses;
 
@@ -15,10 +15,11 @@ public class DefaultUpdateDiagnosisUseCase extends UpdateDiagnosisUseCase {
 
     @Override
     public UpdateDiagnosisOutput execute(UpdateDiagnosisCommand command) {
-        Diagnosis diagnosis = diagnoses
+        Diagnosis current = diagnoses
                 .findById(command.id())
-                .orElseThrow(() -> NotFoundException.with(Diagnosis.class, command.id()))
-                .update(command.vitalSigns(), command.notes(), command.conclusion());
+                .orElseThrow(() -> NotFoundException.with(Diagnosis.class, command.id()));
+        Diagnosis diagnosis = new Diagnosis(
+                current.id(), current.appointmentId(), command.vitalSigns(), command.notes(), command.conclusion());
         Notification notification = Notification.create();
         diagnosis.validate(notification);
         notification.throwIfError("Could not update the diagnosis");

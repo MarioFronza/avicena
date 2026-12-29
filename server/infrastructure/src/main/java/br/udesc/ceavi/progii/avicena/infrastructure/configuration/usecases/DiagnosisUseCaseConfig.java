@@ -13,8 +13,11 @@ import br.udesc.ceavi.progii.avicena.application.diagnosis.update.UpdateDiagnosi
 import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentGateway;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisGateway;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.PrescriptionPrinter;
-import br.udesc.ceavi.progii.avicena.domain.doctor.DoctorGateway;
-import br.udesc.ceavi.progii.avicena.domain.patient.PatientGateway;
+import br.udesc.ceavi.progii.avicena.domain.doctor.Doctor;
+import br.udesc.ceavi.progii.avicena.domain.doctor.DoctorID;
+import br.udesc.ceavi.progii.avicena.domain.patient.Patient;
+import br.udesc.ceavi.progii.avicena.domain.patient.PatientID;
+import br.udesc.ceavi.progii.avicena.domain.person.PeopleGateway;
 import br.udesc.ceavi.progii.avicena.domain.user.UserGateway;
 import java.time.Clock;
 
@@ -28,8 +31,8 @@ public record DiagnosisUseCaseConfig(
     public static DiagnosisUseCaseConfig of(
             DiagnosisGateway diagnoses,
             AppointmentGateway appointments,
-            PatientGateway patients,
-            DoctorGateway doctors,
+            PeopleGateway<Patient, PatientID> patients,
+            PeopleGateway<Doctor, DoctorID> doctors,
             UserGateway users,
             PrescriptionPrinter printer,
             Clock clock) {

@@ -13,7 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 
-public class ITextPrescriptionPrinter implements PrescriptionPrinter {
+public final class ITextPrescriptionPrinter implements PrescriptionPrinter {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String RULE = "______________________________________________________________";

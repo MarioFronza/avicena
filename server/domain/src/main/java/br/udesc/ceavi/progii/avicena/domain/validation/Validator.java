@@ -2,34 +2,47 @@ package br.udesc.ceavi.progii.avicena.domain.validation;
 
 import java.math.BigDecimal;
 
-public abstract class Validator {
+public final class Validator {
 
     private final ValidationHandler handler;
 
-    protected Validator(ValidationHandler handler) {
+    private Validator(ValidationHandler handler) {
         this.handler = handler;
     }
 
-    public abstract void validate();
-
-    protected void error(String field, String message) {
-        handler.append(new Error(field, message));
+    public static Validator on(ValidationHandler handler) {
+        return new Validator(handler);
     }
 
-    protected void notNull(String field, Object value) {
-        if (value == null) error(field, "must not be empty");
+    public Validator check(boolean valid, String field, String message) {
+        if (!valid) handler.append(new Error(field, message));
+        return this;
     }
 
-    protected void notBlank(String field, String value, int maxLength) {
-        if (value == null || value.isBlank()) error(field, "must not be blank");
-        else atMost(field, value, maxLength);
+    public Validator notNull(String field, Object value) {
+        return check(value != null, field, "must not be empty");
     }
 
-    protected void atMost(String field, String value, int maxLength) {
-        if (value != null && value.length() > maxLength) error(field, "must have at most " + maxLength + " characters");
+    public Validator notBlank(String field, String value, int maxLength) {
+        return value == null || value.isBlank()
+                ? check(false, field, "must not be blank")
+                : atMost(field, value, maxLength);
     }
 
-    protected void notNegative(String field, Number value) {
-        if (value != null && new BigDecimal(value.toString()).signum() < 0) error(field, "must not be negative");
+    public Validator atMost(String field, String value, int maxLength) {
+        return check(
+                value == null || value.length() <= maxLength, field, "must have at most " + maxLength + " characters");
+    }
+
+    public Validator atMost(String field, BigDecimal value, BigDecimal max) {
+        return check(value == null || value.compareTo(max) <= 0, field, "must be at most " + max);
+    }
+
+    public Validator notNegative(String field, Number value) {
+        return check(value == null || new BigDecimal(value.toString()).signum() >= 0, field, "must not be negative");
+    }
+
+    public Validator present(String field, Number value) {
+        return notNull(field, value).notNegative(field, value);
     }
 }

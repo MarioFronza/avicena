@@ -9,12 +9,12 @@ import br.udesc.ceavi.progii.avicena.app.desktop.components.FormSubmission;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.RecordTable;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.RecordTable.Column;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Screen;
-import java.awt.BorderLayout;
+import br.udesc.ceavi.progii.avicena.app.desktop.components.ScreenFrame;
 import java.util.List;
 import java.util.stream.Collectors;
-import javax.swing.JScrollPane;
+import javax.swing.JComponent;
 
-public class UsersScreen extends Screen {
+public final class UsersScreen implements Screen {
 
     private final UserAPI users;
     private final Dialogs dialogs;
@@ -25,17 +25,19 @@ public class UsersScreen extends Screen {
                     "Roles",
                     user -> user.roles().stream().sorted().map(Labels::of).collect(Collectors.joining(", "))),
             new Column<>("Status", user -> user.active() ? "Active" : "Disabled")));
+    private final ScreenFrame frame = new ScreenFrame("Users", table.component());
 
     public UsersScreen(UserAPI users, Dialogs dialogs) {
-        super("Users");
         this.users = users;
         this.dialogs = dialogs;
         this.search = new PagedSearch<>(users::list, 500);
-        action("Delete", this::delete);
-        action("Edit", this::edit);
-        primary(action("New user", this::create));
+        frame.action("Delete", this::delete).action("Edit", this::edit).primary("New user", this::create);
         table.onOpen(this::edit);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+    }
+
+    @Override
+    public JComponent component() {
+        return frame.component();
     }
 
     @Override
@@ -48,7 +50,7 @@ public class UsersScreen extends Screen {
     }
 
     public void create() {
-        dialogs.edit("New user", new UserForm(false), request -> users.create(request), null);
+        dialogs.edit("New user", new UserForm(false), users::create, null);
         refresh();
     }
 

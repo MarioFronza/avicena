@@ -3,6 +3,7 @@ package br.udesc.ceavi.progii.avicena.infrastructure.api;
 import br.udesc.ceavi.progii.avicena.domain.validation.Error;
 import br.udesc.ceavi.progii.avicena.domain.validation.handler.Notification;
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.function.Function;
 
 public final class FormInput {
@@ -10,33 +11,15 @@ public final class FormInput {
     private final Notification notification = Notification.create();
 
     public Integer integer(String field, String raw) {
-        if (blank(raw)) return null;
-        try {
-            return Integer.valueOf(raw.strip());
-        } catch (NumberFormatException e) {
-            notification.append(new Error(field, "must be a whole number"));
-            return null;
-        }
+        return parse(field, raw, Integer::valueOf, "must be a whole number");
     }
 
     public BigDecimal decimal(String field, String raw) {
-        if (blank(raw)) return null;
-        try {
-            return new BigDecimal(raw.strip().replace(',', '.'));
-        } catch (NumberFormatException e) {
-            notification.append(new Error(field, "must be a number"));
-            return null;
-        }
+        return parse(field, raw, value -> new BigDecimal(value.replace(',', '.')), "must be a number");
     }
 
     public <T> T reference(String field, String raw, Function<String, T> parse) {
-        if (blank(raw)) return null;
-        try {
-            return parse.apply(raw.strip());
-        } catch (IllegalArgumentException e) {
-            notification.append(new Error(field, "is not a valid reference"));
-            return null;
-        }
+        return parse(field, raw, parse, "is not a valid reference");
     }
 
     public void throwIfError(String message) {
@@ -44,10 +27,18 @@ public final class FormInput {
     }
 
     public static String text(String raw) {
-        return blank(raw) ? null : raw.strip();
+        return Optional.ofNullable(raw)
+                .map(String::strip)
+                .filter(value -> !value.isEmpty())
+                .orElse(null);
     }
 
-    private static boolean blank(String raw) {
-        return raw == null || raw.isBlank();
+    private <T> T parse(String field, String raw, Function<String, T> parse, String message) {
+        try {
+            return Optional.ofNullable(text(raw)).map(parse).orElse(null);
+        } catch (IllegalArgumentException e) {
+            notification.append(new Error(field, message));
+            return null;
+        }
     }
 }

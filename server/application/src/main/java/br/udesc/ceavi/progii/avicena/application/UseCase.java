@@ -1,6 +1,7 @@
 package br.udesc.ceavi.progii.avicena.application;
 
-public abstract class UseCase<IN, OUT> {
+@FunctionalInterface
+public interface UseCase<IN, OUT> {
 
-    public abstract OUT execute(IN input);
+    OUT execute(IN input);
 }

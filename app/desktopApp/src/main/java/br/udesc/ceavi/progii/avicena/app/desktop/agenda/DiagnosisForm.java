@@ -9,7 +9,7 @@ import javax.swing.JComponent;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
-public class DiagnosisForm implements EditorForm<DiagnosisRequest> {
+public final class DiagnosisForm implements EditorForm<DiagnosisRequest> {
 
     private final Form form = new Form();
     private final JTextField bloodPressure;
@@ -64,7 +64,7 @@ public class DiagnosisForm implements EditorForm<DiagnosisRequest> {
 
     @Override
     public JComponent component() {
-        return form;
+        return form.component();
     }
 
     @Override

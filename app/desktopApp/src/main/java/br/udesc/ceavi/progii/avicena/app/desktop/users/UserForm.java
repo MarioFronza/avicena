@@ -8,17 +8,19 @@ import br.udesc.ceavi.progii.avicena.app.desktop.components.EditorForm;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Form;
 import br.udesc.ceavi.progii.avicena.app.desktop.components.Inputs;
 import java.awt.FlowLayout;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 
-public class UserForm implements EditorForm<UserRequest> {
+public final class UserForm implements EditorForm<UserRequest> {
 
     private final Form form = new Form();
     private final JTextField username;
@@ -34,11 +36,8 @@ public class UserForm implements EditorForm<UserRequest> {
                 "Password",
                 Inputs.password(existing ? "Leave blank to keep the current password" : "At least 8 characters"));
         JPanel boxes = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        for (Role role : Role.values()) {
-            JCheckBox box = new JCheckBox(Labels.of(role));
-            roles.put(role, box);
-            boxes.add(box);
-        }
+        Arrays.stream(Role.values())
+                .forEach(role -> boxes.add(roles.computeIfAbsent(role, key -> new JCheckBox(Labels.of(key)))));
         form.section("Access");
         form.field("roles", "Roles", boxes);
         form.field("active", "Status", active);
@@ -57,16 +56,16 @@ public class UserForm implements EditorForm<UserRequest> {
 
     @Override
     public UserRequest request() {
-        Set<Role> selected = EnumSet.noneOf(Role.class);
-        roles.forEach((role, box) -> {
-            if (box.isSelected()) selected.add(role);
-        });
+        Set<Role> selected = roles.entrySet().stream()
+                .filter(entry -> entry.getValue().isSelected())
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Role.class)));
         return new UserRequest(username.getText(), new String(password.getPassword()), selected, active.isSelected());
     }
 
     @Override
     public JComponent component() {
-        return form;
+        return form.component();
     }
 
     @Override

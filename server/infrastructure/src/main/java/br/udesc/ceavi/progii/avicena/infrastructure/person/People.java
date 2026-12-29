@@ -8,6 +8,9 @@ import br.udesc.ceavi.progii.avicena.domain.person.Address;
 import br.udesc.ceavi.progii.avicena.domain.person.Cpf;
 import br.udesc.ceavi.progii.avicena.domain.person.MaritalStatus;
 import br.udesc.ceavi.progii.avicena.domain.person.Person;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record;
@@ -31,78 +34,74 @@ public final class People {
     }
 
     public static Person person(Record row) {
-        Address address = row.get(ADDRESSES.ID) == null
-                ? null
-                : new Address(
-                        row.get(ADDRESSES.STREET),
-                        row.get(ADDRESSES.NUMBER),
-                        row.get(ADDRESSES.COMPLEMENT),
-                        row.get(ADDRESSES.NEIGHBORHOOD),
-                        row.get(ADDRESSES.CITY),
-                        row.get(ADDRESSES.ZIP_CODE));
-        String maritalStatus = row.get(MARITAL_STATUSES.CODE);
         return new Person(
                 row.get(PEOPLE.NAME),
                 Cpf.of(row.get(PEOPLE.CPF)),
                 row.get(PEOPLE.PHONE),
-                address,
-                maritalStatus == null ? null : MaritalStatus.valueOf(maritalStatus));
+                Optional.ofNullable(row.get(ADDRESSES.ID))
+                        .map(id -> address(row))
+                        .orElse(null),
+                Optional.ofNullable(row.get(MARITAL_STATUSES.CODE))
+                        .map(MaritalStatus::valueOf)
+                        .orElse(null));
     }
 
     public static long insert(DSLContext tx, Person person) {
         return tx.insertInto(PEOPLE)
-                .set(PEOPLE.NAME, person.name())
-                .set(PEOPLE.CPF, person.cpf().value())
-                .set(PEOPLE.PHONE, person.phone())
-                .set(PEOPLE.ADDRESS_ID, person.address() == null ? null : insertAddress(tx, person.address()))
-                .set(PEOPLE.MARITAL_STATUS_ID, maritalStatusId(person.maritalStatus()))
+                .set(columns(tx, person))
                 .returning(PEOPLE.ID)
                 .fetchSingle(PEOPLE.ID);
     }
 
     public static void update(DSLContext tx, long personId, Person person) {
-        Long addressId = addressOf(tx, personId);
-        Long keptAddressId = person.address() == null ? null : saveAddress(tx, addressId, person.address());
+        Optional<Long> previousAddress = addressOf(tx, personId);
         tx.update(PEOPLE)
-                .set(PEOPLE.NAME, person.name())
-                .set(PEOPLE.CPF, person.cpf().value())
-                .set(PEOPLE.PHONE, person.phone())
-                .set(PEOPLE.ADDRESS_ID, keptAddressId)
-                .set(PEOPLE.MARITAL_STATUS_ID, maritalStatusId(person.maritalStatus()))
+                .set(columns(tx, person))
                 .set(PEOPLE.UPDATED_AT, DSL.currentLocalDateTime())
                 .where(PEOPLE.ID.eq(personId))
                 .execute();
-        if (addressId != null && keptAddressId == null)
-            tx.deleteFrom(ADDRESSES).where(ADDRESSES.ID.eq(addressId)).execute();
+        previousAddress.ifPresent(addressId -> deleteAddress(tx, addressId));
     }
 
     public static void delete(DSLContext tx, long personId) {
-        Long addressId = addressOf(tx, personId);
+        Optional<Long> address = addressOf(tx, personId);
         tx.deleteFrom(PEOPLE).where(PEOPLE.ID.eq(personId)).execute();
-        if (addressId != null)
-            tx.deleteFrom(ADDRESSES).where(ADDRESSES.ID.eq(addressId)).execute();
+        address.ifPresent(addressId -> deleteAddress(tx, addressId));
     }
 
-    private static Long addressOf(DSLContext tx, long personId) {
+    private static Map<Field<?>, Object> columns(DSLContext tx, Person person) {
+        Map<Field<?>, Object> columns = new HashMap<>();
+        columns.put(PEOPLE.NAME, person.name());
+        columns.put(PEOPLE.CPF, person.cpf().value());
+        columns.put(PEOPLE.PHONE, person.phone());
+        columns.put(
+                PEOPLE.ADDRESS_ID,
+                Optional.ofNullable(person.address())
+                        .map(address -> insertAddress(tx, address))
+                        .orElse(null));
+        columns.put(PEOPLE.MARITAL_STATUS_ID, maritalStatusId(person.maritalStatus()));
+        return columns;
+    }
+
+    private static Address address(Record row) {
+        return new Address(
+                row.get(ADDRESSES.STREET),
+                row.get(ADDRESSES.NUMBER),
+                row.get(ADDRESSES.COMPLEMENT),
+                row.get(ADDRESSES.NEIGHBORHOOD),
+                row.get(ADDRESSES.CITY),
+                row.get(ADDRESSES.ZIP_CODE));
+    }
+
+    private static Optional<Long> addressOf(DSLContext tx, long personId) {
         return tx.select(PEOPLE.ADDRESS_ID)
                 .from(PEOPLE)
                 .where(PEOPLE.ID.eq(personId))
-                .fetchSingle(PEOPLE.ADDRESS_ID);
+                .fetchOptional(PEOPLE.ADDRESS_ID);
     }
 
-    private static Long saveAddress(DSLContext tx, Long addressId, Address address) {
-        if (addressId == null) return insertAddress(tx, address);
-        tx.update(ADDRESSES)
-                .set(ADDRESSES.STREET, address.street())
-                .set(ADDRESSES.NUMBER, address.number())
-                .set(ADDRESSES.COMPLEMENT, address.complement())
-                .set(ADDRESSES.NEIGHBORHOOD, address.neighborhood())
-                .set(ADDRESSES.CITY, address.city())
-                .set(ADDRESSES.ZIP_CODE, address.zipCode())
-                .set(ADDRESSES.UPDATED_AT, DSL.currentLocalDateTime())
-                .where(ADDRESSES.ID.eq(addressId))
-                .execute();
-        return addressId;
+    private static void deleteAddress(DSLContext tx, long addressId) {
+        tx.deleteFrom(ADDRESSES).where(ADDRESSES.ID.eq(addressId)).execute();
     }
 
     private static long insertAddress(DSLContext tx, Address address) {
@@ -118,8 +117,10 @@ public final class People {
     }
 
     private static Field<Long> maritalStatusId(MaritalStatus status) {
-        if (status == null) return DSL.val(null, Long.class);
-        return DSL.field(
-                DSL.select(MARITAL_STATUSES.ID).from(MARITAL_STATUSES).where(MARITAL_STATUSES.CODE.eq(status.name())));
+        return Optional.ofNullable(status)
+                .map(present -> DSL.field(DSL.select(MARITAL_STATUSES.ID)
+                        .from(MARITAL_STATUSES)
+                        .where(MARITAL_STATUSES.CODE.eq(present.name()))))
+                .orElse(DSL.val(null, Long.class));
     }
 }
