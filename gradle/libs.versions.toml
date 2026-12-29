@@ -1,5 +1,4 @@
 [versions]
-hibernate = "7.4.17.Final"
 flyway = "13.13.0"
 postgresql = "42.7.14"
 itextpdf = "5.5.13.7"
@@ -12,7 +11,6 @@ archunit = "1.5.1"
 flatlaf = "3.8.1"
 
 [libraries]
-hibernate-core = { module = "org.hibernate.orm:hibernate-core", version.ref = "hibernate" }
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
@@ -27,7 +25,6 @@ hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 flatlaf = { module = "com.formdev:flatlaf", version.ref = "flatlaf" }
 testcontainers-postgresql-plain = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
-testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 
 [plugins]
 jooq-codegen = { id = "org.jooq.jooq-codegen-gradle", version.ref = "jooq" }
