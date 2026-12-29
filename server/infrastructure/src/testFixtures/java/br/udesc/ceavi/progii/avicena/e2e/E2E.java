@@ -12,13 +12,13 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
-final class E2E {
+public final class E2E {
 
-    static final LocalDateTime MORNING = LocalDateTime.of(2026, 8, 5, 9, 0);
+    public static final LocalDateTime MORNING = LocalDateTime.of(2026, 8, 5, 9, 0);
 
     private E2E() {}
 
-    static AvicenaApi api() {
+    public static AvicenaApi api() {
         return AppConfig.api(
                 TestDatabase.dsl(),
                 new Pbkdf2PasswordHasher(1_000),
@@ -26,7 +26,7 @@ final class E2E {
                 Clock.fixed(MORNING.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     }
 
-    static PersonData person(String name, String cpf) {
+    public static PersonData person(String name, String cpf) {
         return new PersonData(
                 name,
                 cpf,

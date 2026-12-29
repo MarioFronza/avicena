@@ -14,6 +14,7 @@ buildscript {
 }
 
 plugins {
+    `java-test-fixtures`
     alias(libs.plugins.jooq.codegen)
 }
 
@@ -28,9 +29,15 @@ dependencies {
     implementation(libs.itextpdf)
     jooqCodegen(libs.postgresql)
 
+    testFixturesApi(platform(libs.testcontainers.bom))
+    testFixturesApi(libs.testcontainers.postgresql)
+    testFixturesApi(libs.jooq)
+    testFixturesApi(platform(libs.junit.bom))
+    testFixturesApi(libs.junit.jupiter)
+    testFixturesImplementation(libs.hikari)
+    testFixturesImplementation(project(":server:application"))
+
     testImplementation(testFixtures(project(":server:domain")))
-    testImplementation(platform(libs.testcontainers.bom))
-    testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.archunit)
 }
 
