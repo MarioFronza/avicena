@@ -3,7 +3,7 @@ package br.udesc.ceavi.progii.avicena.application.user.delete;
 import br.udesc.ceavi.progii.avicena.domain.user.UserGateway;
 import br.udesc.ceavi.progii.avicena.domain.user.UserID;
 
-public class DefaultDeleteUserUseCase extends DeleteUserUseCase {
+public final class DefaultDeleteUserUseCase implements DeleteUserUseCase {
 
     private final UserGateway users;
 

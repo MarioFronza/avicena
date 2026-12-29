@@ -8,7 +8,7 @@ import br.udesc.ceavi.progii.avicena.domain.user.Role;
 import br.udesc.ceavi.progii.avicena.domain.user.UserGateway;
 import java.util.Set;
 
-public class DefaultCreateAdministratorUseCase extends CreateAdministratorUseCase {
+public final class DefaultCreateAdministratorUseCase implements CreateAdministratorUseCase {
 
     private final UserGateway users;
     private final CreateUserUseCase createUser;

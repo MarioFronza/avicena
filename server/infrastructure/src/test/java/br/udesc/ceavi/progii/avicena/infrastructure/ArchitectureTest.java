@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class ArchitectureTest {
@@ -99,8 +99,7 @@ class ArchitectureTest {
 
     @Test
     void commandsAndOutputsLiveInTheFolderOfTheirUseCase() {
-        Set<String> folders =
-                useCases().stream().map(JavaClass::getPackageName).collect(java.util.stream.Collectors.toSet());
+        Set<String> folders = useCases().stream().map(JavaClass::getPackageName).collect(Collectors.toSet());
 
         List<String> stray = PRODUCTION.stream()
                 .filter(type -> type.getPackageName().startsWith(ROOT + ".application"))
@@ -137,11 +136,9 @@ class ArchitectureTest {
 
     private static List<JavaClass> useCases() {
         return PRODUCTION.stream()
-                .filter(type -> type.getModifiers().contains(JavaModifier.ABSTRACT))
-                .filter(type -> type.getSuperclass()
-                        .map(parent ->
-                                USE_CASE_BASES.contains(parent.toErasure().getName()))
-                        .orElse(false))
+                .filter(JavaClass::isInterface)
+                .filter(type ->
+                        type.getRawInterfaces().stream().anyMatch(parent -> USE_CASE_BASES.contains(parent.getName())))
                 .toList();
     }
 }

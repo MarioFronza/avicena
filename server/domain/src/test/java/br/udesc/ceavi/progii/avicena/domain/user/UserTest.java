@@ -18,12 +18,12 @@ class UserTest {
         User user = Fixtures.user(Role.ADMIN);
 
         assertEquals(List.of(), errorsOf(user));
-        assertTrue(user.isActive());
+        assertTrue(user.active());
     }
 
     @Test
     void newUserTrimsTheUsername() {
-        assertEquals("ana", User.newUser("  ana ", "hash", Set.of(Role.NURSE)).getUsername());
+        assertEquals("ana", User.newUser("  ana ", "hash", Set.of(Role.NURSE)).username());
     }
 
     @Test
@@ -49,8 +49,8 @@ class UserTest {
     void passwordNeedsAtLeastEightCharacters() {
         Notification notification = Notification.create();
 
-        new PasswordValidator("1234567", notification).validate();
-        new PasswordValidator("12345678", notification).validate();
+        User.validatePassword("1234567", notification);
+        User.validatePassword("12345678", notification);
 
         assertEquals(1, notification.getErrors().size());
     }

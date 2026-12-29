@@ -8,6 +8,6 @@ import java.util.Set;
 public record UserListOutput(UserID id, String username, Set<Role> roles, boolean active) {
 
     public static UserListOutput from(User user) {
-        return new UserListOutput(user.getId(), user.getUsername(), user.getRoles(), user.isActive());
+        return new UserListOutput(user.id(), user.username(), user.roles(), user.active());
     }
 }

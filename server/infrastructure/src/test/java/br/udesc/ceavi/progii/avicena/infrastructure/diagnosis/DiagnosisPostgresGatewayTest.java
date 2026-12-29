@@ -25,44 +25,44 @@ class DiagnosisPostgresGatewayTest {
 
     private final DSLContext dsl = TestDatabase.dsl();
     private final DiagnosisPostgresGateway diagnoses = new DiagnosisPostgresGateway(dsl);
-    private final Patient patient = new PatientPostgresGateway(dsl).create(Fixtures.patient());
+    private final Patient patient = PatientPostgresGateway.using(dsl).create(Fixtures.patient());
     private final Appointment appointment = new AppointmentPostgresGateway(dsl)
             .create(Fixtures.appointment(
-                    patient.getId(),
-                    new DoctorPostgresGateway(dsl).create(Fixtures.doctor()).getId()));
+                    patient.id(),
+                    DoctorPostgresGateway.using(dsl).create(Fixtures.doctor()).id()));
 
     @Test
     void createKeepsVitalSignsNotesAndConclusion() {
         Diagnosis diagnosis = diagnoses.create(Fixtures.diagnosis(appointment));
 
-        assertSame(diagnosis, diagnoses.findByAppointment(appointment.getId()).orElseThrow());
-        assertSame(diagnosis, diagnoses.findById(diagnosis.getId()).orElseThrow());
+        assertEquals(diagnosis, diagnoses.findByAppointment(appointment.id()).orElseThrow());
+        assertEquals(diagnosis, diagnoses.findById(diagnosis.id()).orElseThrow());
     }
 
     @Test
     void emptyVitalSignsStayEmpty() {
         Diagnosis diagnosis = diagnoses.create(Diagnosis.newDiagnosis(
-                appointment.getId(),
+                appointment.id(),
                 new VitalSigns(null, null, null, null),
                 null,
                 new Conclusion(null, null, null, null)));
 
-        assertSame(diagnosis, diagnoses.findById(diagnosis.getId()).orElseThrow());
+        assertEquals(diagnosis, diagnoses.findById(diagnosis.id()).orElseThrow());
     }
 
     @Test
     void updateReplacesEveryField() {
         Diagnosis diagnosis = diagnoses.create(Fixtures.diagnosis(appointment));
-        Diagnosis changed = Diagnosis.with(
-                diagnosis.getId(),
-                appointment.getId(),
+        Diagnosis changed = new Diagnosis(
+                diagnosis.id(),
+                appointment.id(),
                 new VitalSigns(new BigDecimal("13.5"), new BigDecimal("38.2"), 160, 55),
                 "Worse",
                 new Conclusion("Dengue", "Rest", "NS1", "Hydrate"));
 
         diagnoses.update(changed);
 
-        assertSame(changed, diagnoses.findById(diagnosis.getId()).orElseThrow());
+        assertEquals(changed, diagnoses.findById(diagnosis.id()).orElseThrow());
     }
 
     @Test
@@ -74,17 +74,9 @@ class DiagnosisPostgresGatewayTest {
     void deleteRemovesTheFinalDiagnosisToo() {
         Diagnosis diagnosis = diagnoses.create(Fixtures.diagnosis(appointment));
 
-        diagnoses.deleteById(diagnosis.getId());
+        diagnoses.deleteById(diagnosis.id());
 
-        assertTrue(diagnoses.findById(diagnosis.getId()).isEmpty());
+        assertTrue(diagnoses.findById(diagnosis.id()).isEmpty());
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("final_diagnoses")));
-    }
-
-    private static void assertSame(Diagnosis expected, Diagnosis actual) {
-        assertEquals(expected.getId(), actual.getId());
-        assertEquals(expected.getAppointmentId(), actual.getAppointmentId());
-        assertEquals(expected.getVitalSigns(), actual.getVitalSigns());
-        assertEquals(expected.getNotes(), actual.getNotes());
-        assertEquals(expected.getConclusion(), actual.getConclusion());
     }
 }

@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 public final class Fixtures {
 
@@ -85,14 +86,14 @@ public final class Fixtures {
     }
 
     public static Diagnosis diagnosis(Appointment appointment) {
-        return Diagnosis.newDiagnosis(appointment.getId(), vitalSigns(), "Mild fever", conclusion());
+        return Diagnosis.newDiagnosis(appointment.id(), vitalSigns(), "Mild fever", conclusion());
     }
 
     public static User user(Role... roles) {
         return User.newUser("user" + SEQUENCE.incrementAndGet(), "hash", Set.of(roles));
     }
 
-    public static List<String> errorsOf(Entity<?> entity) {
+    public static List<String> errorsOf(AggregateRoot<?> entity) {
         Notification notification = Notification.create();
         entity.validate(notification);
         return notification.getErrors().stream()
@@ -101,9 +102,9 @@ public final class Fixtures {
     }
 
     private static int checkDigit(String digits) {
-        int sum = 0;
-        for (int i = 0; i < digits.length(); i++) sum += (digits.charAt(i) - '0') * (digits.length() + 1 - i);
-        int rest = sum * 10 % 11;
-        return rest == 10 ? 0 : rest;
+        int sum = IntStream.range(0, digits.length())
+                .map(index -> (digits.charAt(index) - '0') * (digits.length() + 1 - index))
+                .sum();
+        return sum * 10 % 11 % 10;
     }
 }

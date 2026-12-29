@@ -2,12 +2,12 @@ package br.udesc.ceavi.progii.avicena.application.user.update;
 
 import br.udesc.ceavi.progii.avicena.domain.exceptions.NotFoundException;
 import br.udesc.ceavi.progii.avicena.domain.user.PasswordHasher;
-import br.udesc.ceavi.progii.avicena.domain.user.PasswordValidator;
 import br.udesc.ceavi.progii.avicena.domain.user.User;
 import br.udesc.ceavi.progii.avicena.domain.user.UserGateway;
 import br.udesc.ceavi.progii.avicena.domain.validation.handler.Notification;
+import java.util.Optional;
 
-public class DefaultUpdateUserUseCase extends UpdateUserUseCase {
+public final class DefaultUpdateUserUseCase implements UpdateUserUseCase {
 
     private final UserGateway users;
     private final PasswordHasher hasher;
@@ -22,13 +22,13 @@ public class DefaultUpdateUserUseCase extends UpdateUserUseCase {
         User user = users.findById(command.id())
                 .orElseThrow(() -> NotFoundException.with(User.class, command.id()))
                 .update(command.roles(), command.active());
+        Optional<String> newPassword =
+                Optional.ofNullable(command.newPassword()).filter(password -> !password.isEmpty());
         Notification notification = Notification.create();
         user.validate(notification);
-        boolean changesPassword =
-                command.newPassword() != null && !command.newPassword().isEmpty();
-        if (changesPassword) new PasswordValidator(command.newPassword(), notification).validate();
+        newPassword.ifPresent(password -> User.validatePassword(password, notification));
         notification.throwIfError("Could not update the user");
-        if (changesPassword) user.changePassword(hasher.hash(command.newPassword()));
-        return UpdateUserOutput.from(users.update(user));
+        User saved = newPassword.map(hasher::hash).map(user::withPassword).orElse(user);
+        return UpdateUserOutput.from(users.update(saved));
     }
 }

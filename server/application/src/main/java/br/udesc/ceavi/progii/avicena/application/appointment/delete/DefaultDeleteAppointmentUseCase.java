@@ -2,10 +2,11 @@ package br.udesc.ceavi.progii.avicena.application.appointment.delete;
 
 import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentGateway;
 import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentID;
+import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentStatus;
+import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentStatus.Action;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisGateway;
-import br.udesc.ceavi.progii.avicena.domain.exceptions.DomainException;
 
-public class DefaultDeleteAppointmentUseCase extends DeleteAppointmentUseCase {
+public final class DefaultDeleteAppointmentUseCase implements DeleteAppointmentUseCase {
 
     private final AppointmentGateway appointments;
     private final DiagnosisGateway diagnoses;
@@ -17,8 +18,7 @@ public class DefaultDeleteAppointmentUseCase extends DeleteAppointmentUseCase {
 
     @Override
     public void execute(AppointmentID id) {
-        if (diagnoses.findByAppointment(id).isPresent())
-            throw DomainException.with("The appointment has a diagnosis; delete the diagnosis first");
+        AppointmentStatus.of(diagnoses.findByAppointment(id).isPresent()).require(Action.DELETE);
         appointments.deleteById(id);
     }
 }

@@ -12,14 +12,13 @@ import br.udesc.ceavi.progii.avicena.application.diagnosis.prescription.Generate
 import br.udesc.ceavi.progii.avicena.application.diagnosis.update.UpdateDiagnosisCommand;
 import br.udesc.ceavi.progii.avicena.domain.appointment.AppointmentID;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.DiagnosisID;
-import br.udesc.ceavi.progii.avicena.domain.diagnosis.VitalSigns;
 import br.udesc.ceavi.progii.avicena.domain.user.UserID;
-import br.udesc.ceavi.progii.avicena.infrastructure.api.FormInput;
 import br.udesc.ceavi.progii.avicena.infrastructure.configuration.usecases.DiagnosisUseCaseConfig;
 import br.udesc.ceavi.progii.avicena.infrastructure.diagnosis.presenters.DiagnosisApiPresenter;
+import br.udesc.ceavi.progii.avicena.infrastructure.diagnosis.presenters.DiagnosisApiPresenter.Reading;
 import java.util.Optional;
 
-public class DiagnosisController implements DiagnosisAPI {
+public final class DiagnosisController implements DiagnosisAPI {
 
     private final DiagnosisUseCaseConfig useCases;
 
@@ -30,15 +29,13 @@ public class DiagnosisController implements DiagnosisAPI {
     @Override
     public String create(String appointmentId, DiagnosisRequest request) {
         return handle(() -> {
-            FormInput input = new FormInput();
-            VitalSigns vitalSigns = DiagnosisApiPresenter.toVitalSigns(request, input);
-            input.throwIfError("Could not record the diagnosis");
+            Reading reading = DiagnosisApiPresenter.read(request, "Could not record the diagnosis");
             return useCases.create()
                     .execute(new CreateDiagnosisCommand(
                             AppointmentID.from(appointmentId),
-                            vitalSigns,
-                            FormInput.text(request.notes()),
-                            DiagnosisApiPresenter.toConclusion(request)))
+                            reading.vitalSigns(),
+                            reading.notes(),
+                            reading.conclusion()))
                     .id()
                     .toString();
         });
@@ -47,15 +44,10 @@ public class DiagnosisController implements DiagnosisAPI {
     @Override
     public void update(String id, DiagnosisRequest request) {
         handle(() -> {
-            FormInput input = new FormInput();
-            VitalSigns vitalSigns = DiagnosisApiPresenter.toVitalSigns(request, input);
-            input.throwIfError("Could not update the diagnosis");
+            Reading reading = DiagnosisApiPresenter.read(request, "Could not update the diagnosis");
             useCases.update()
                     .execute(new UpdateDiagnosisCommand(
-                            DiagnosisID.from(id),
-                            vitalSigns,
-                            FormInput.text(request.notes()),
-                            DiagnosisApiPresenter.toConclusion(request)));
+                            DiagnosisID.from(id), reading.vitalSigns(), reading.notes(), reading.conclusion()));
         });
     }
 

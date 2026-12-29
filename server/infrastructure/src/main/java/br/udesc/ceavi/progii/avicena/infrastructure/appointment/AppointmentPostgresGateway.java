@@ -16,10 +16,13 @@ import br.udesc.ceavi.progii.avicena.domain.doctor.DoctorID;
 import br.udesc.ceavi.progii.avicena.domain.exceptions.NotFoundException;
 import br.udesc.ceavi.progii.avicena.domain.nurse.NurseID;
 import br.udesc.ceavi.progii.avicena.domain.patient.PatientID;
+import br.udesc.ceavi.progii.avicena.infrastructure.persistence.Columns;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -29,7 +32,7 @@ import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.impl.DSL;
 
-public class AppointmentPostgresGateway implements AppointmentGateway {
+public final class AppointmentPostgresGateway implements AppointmentGateway {
 
     private final DSLContext dsl;
 
@@ -39,35 +42,21 @@ public class AppointmentPostgresGateway implements AppointmentGateway {
 
     @Override
     public Appointment create(Appointment appointment) {
-        Schedule schedule = appointment.getSchedule();
         dsl.insertInto(APPOINTMENTS)
-                .set(APPOINTMENTS.EXTERNAL_ID, appointment.getId().value())
-                .set(APPOINTMENTS.APPOINTMENT_DATE, schedule.scheduledAt().toLocalDate())
-                .set(APPOINTMENTS.APPOINTMENT_TIME, schedule.scheduledAt().toLocalTime())
-                .set(APPOINTMENTS.PATIENT_ID, key(PATIENTS, PATIENTS.ID, PATIENTS.EXTERNAL_ID, schedule.patientId()))
-                .set(APPOINTMENTS.DOCTOR_ID, key(DOCTORS, DOCTORS.ID, DOCTORS.EXTERNAL_ID, schedule.doctorId()))
-                .set(APPOINTMENTS.NURSE_ID, key(NURSES, NURSES.ID, NURSES.EXTERNAL_ID, schedule.nurseId()))
-                .set(APPOINTMENTS.URGENCY_STATUS_ID, urgencyId(schedule.urgency()))
-                .set(APPOINTMENTS.SYMPTOMS, schedule.symptoms())
+                .set(columns(appointment.schedule()))
+                .set(APPOINTMENTS.EXTERNAL_ID, appointment.id().value())
                 .execute();
         return appointment;
     }
 
     @Override
     public Appointment update(Appointment appointment) {
-        Schedule schedule = appointment.getSchedule();
         int updated = dsl.update(APPOINTMENTS)
-                .set(APPOINTMENTS.APPOINTMENT_DATE, schedule.scheduledAt().toLocalDate())
-                .set(APPOINTMENTS.APPOINTMENT_TIME, schedule.scheduledAt().toLocalTime())
-                .set(APPOINTMENTS.PATIENT_ID, key(PATIENTS, PATIENTS.ID, PATIENTS.EXTERNAL_ID, schedule.patientId()))
-                .set(APPOINTMENTS.DOCTOR_ID, key(DOCTORS, DOCTORS.ID, DOCTORS.EXTERNAL_ID, schedule.doctorId()))
-                .set(APPOINTMENTS.NURSE_ID, key(NURSES, NURSES.ID, NURSES.EXTERNAL_ID, schedule.nurseId()))
-                .set(APPOINTMENTS.URGENCY_STATUS_ID, urgencyId(schedule.urgency()))
-                .set(APPOINTMENTS.SYMPTOMS, schedule.symptoms())
+                .set(columns(appointment.schedule()))
                 .set(APPOINTMENTS.UPDATED_AT, DSL.currentLocalDateTime())
-                .where(APPOINTMENTS.EXTERNAL_ID.eq(appointment.getId().value()))
+                .where(APPOINTMENTS.EXTERNAL_ID.eq(appointment.id().value()))
                 .execute();
-        if (updated == 0) throw NotFoundException.with(Appointment.class, appointment.getId());
+        if (updated == 0) throw NotFoundException.with(Appointment.class, appointment.id());
         return appointment;
     }
 
@@ -135,24 +124,39 @@ public class AppointmentPostgresGateway implements AppointmentGateway {
                 .on(URGENCY_STATUSES.ID.eq(APPOINTMENTS.URGENCY_STATUS_ID));
     }
 
+    private static Map<Field<?>, Object> columns(Schedule schedule) {
+        return Columns.with(
+                        APPOINTMENTS.APPOINTMENT_DATE, schedule.scheduledAt().toLocalDate())
+                .and(APPOINTMENTS.APPOINTMENT_TIME, schedule.scheduledAt().toLocalTime())
+                .and(APPOINTMENTS.PATIENT_ID, key(PATIENTS, PATIENTS.ID, PATIENTS.EXTERNAL_ID, schedule.patientId()))
+                .and(APPOINTMENTS.DOCTOR_ID, key(DOCTORS, DOCTORS.ID, DOCTORS.EXTERNAL_ID, schedule.doctorId()))
+                .and(APPOINTMENTS.NURSE_ID, key(NURSES, NURSES.ID, NURSES.EXTERNAL_ID, schedule.nurseId()))
+                .and(APPOINTMENTS.URGENCY_STATUS_ID, urgencyId(schedule.urgency()))
+                .and(APPOINTMENTS.SYMPTOMS, schedule.symptoms())
+                .map();
+    }
+
     private Appointment toAppointment(Record row) {
-        UUID doctor = row.get(DOCTORS.EXTERNAL_ID);
-        UUID nurse = row.get(NURSES.EXTERNAL_ID);
-        return Appointment.with(
+        return new Appointment(
                 new AppointmentID(row.get(APPOINTMENTS.EXTERNAL_ID)),
                 new Schedule(
                         row.get(APPOINTMENTS.APPOINTMENT_DATE).atTime(row.get(APPOINTMENTS.APPOINTMENT_TIME)),
                         new PatientID(row.get(PATIENTS.EXTERNAL_ID)),
-                        doctor == null ? null : new DoctorID(doctor),
-                        nurse == null ? null : new NurseID(nurse),
+                        optional(row.get(DOCTORS.EXTERNAL_ID), DoctorID::new),
+                        optional(row.get(NURSES.EXTERNAL_ID), NurseID::new),
                         UrgencyStatus.valueOf(row.get(URGENCY_STATUSES.CODE)),
                         row.get(APPOINTMENTS.SYMPTOMS)));
     }
 
     private static Field<Long> key(
             Table<?> table, TableField<?, Long> id, TableField<?, UUID> externalId, Identifier identifier) {
-        if (identifier == null) return DSL.val(null, Long.class);
-        return DSL.field(DSL.select(id).from(table).where(externalId.eq(identifier.value())));
+        return Optional.ofNullable(identifier)
+                .map(present -> DSL.field(DSL.select(id).from(table).where(externalId.eq(present.value()))))
+                .orElse(DSL.val(null, Long.class));
+    }
+
+    private static <ID> ID optional(UUID value, Function<UUID, ID> id) {
+        return Optional.ofNullable(value).map(id).orElse(null);
     }
 
     private static Field<Long> urgencyId(UrgencyStatus urgency) {

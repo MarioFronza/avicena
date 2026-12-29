@@ -2,7 +2,7 @@ package br.udesc.ceavi.progii.avicena.application.user.setup.check;
 
 import br.udesc.ceavi.progii.avicena.domain.user.UserGateway;
 
-public class DefaultCheckSetupUseCase extends CheckSetupUseCase {
+public final class DefaultCheckSetupUseCase implements CheckSetupUseCase {
 
     private final UserGateway users;
 

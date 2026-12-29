@@ -38,19 +38,18 @@ class DiagnosisUseCasesTest {
 
     @Test
     void createRecordsTheDiagnosisOfAnAppointment() {
-        var output = create.execute(command(appointment.getId()));
+        var output = create.execute(command(appointment.id()));
 
         assertEquals(
-                appointment.getId(),
-                diagnoses.findById(output.id()).orElseThrow().getAppointmentId());
+                appointment.id(), diagnoses.findById(output.id()).orElseThrow().appointmentId());
     }
 
     @Test
     void createAllowsOneDiagnosisPerAppointment() {
-        create.execute(command(appointment.getId()));
+        create.execute(command(appointment.id()));
 
         DomainException exception =
-                assertThrows(DomainException.class, () -> create.execute(command(appointment.getId())));
+                assertThrows(DomainException.class, () -> create.execute(command(appointment.id())));
 
         assertEquals("The appointment already has a diagnosis", exception.getMessage());
     }
@@ -63,7 +62,7 @@ class DiagnosisUseCasesTest {
     @Test
     void createRejectsNegativeVitalSigns() {
         var command = new CreateDiagnosisCommand(
-                appointment.getId(), new VitalSigns(null, null, -1, null), null, Fixtures.conclusion());
+                appointment.id(), new VitalSigns(null, null, -1, null), null, Fixtures.conclusion());
 
         assertThrows(NotificationException.class, () -> create.execute(command));
     }
@@ -75,12 +74,12 @@ class DiagnosisUseCasesTest {
         VitalSigns vitalSigns = new VitalSigns(BigDecimal.ONE, BigDecimal.TEN, 180, 80);
 
         new DefaultUpdateDiagnosisUseCase(diagnoses)
-                .execute(new UpdateDiagnosisCommand(diagnosis.getId(), vitalSigns, "Better", conclusion));
+                .execute(new UpdateDiagnosisCommand(diagnosis.id(), vitalSigns, "Better", conclusion));
 
-        Diagnosis stored = diagnoses.findById(diagnosis.getId()).orElseThrow();
-        assertEquals(conclusion, stored.getConclusion());
-        assertEquals(vitalSigns, stored.getVitalSigns());
-        assertEquals("Better", stored.getNotes());
+        Diagnosis stored = diagnoses.findById(diagnosis.id()).orElseThrow();
+        assertEquals(conclusion, stored.conclusion());
+        assertEquals(vitalSigns, stored.vitalSigns());
+        assertEquals("Better", stored.notes());
     }
 
     @Test
@@ -88,7 +87,7 @@ class DiagnosisUseCasesTest {
         Diagnosis diagnosis = diagnoses.create(Fixtures.diagnosis(appointment));
         var useCase = new DefaultGetDiagnosisByAppointmentUseCase(diagnoses);
 
-        assertEquals(Optional.of(DiagnosisOutput.from(diagnosis)), useCase.execute(appointment.getId()));
+        assertEquals(Optional.of(DiagnosisOutput.from(diagnosis)), useCase.execute(appointment.id()));
         assertEquals(Optional.empty(), useCase.execute(AppointmentID.unique()));
     }
 
@@ -96,9 +95,9 @@ class DiagnosisUseCasesTest {
     void deleteRemovesTheDiagnosis() {
         Diagnosis diagnosis = diagnoses.create(Fixtures.diagnosis(appointment));
 
-        new DefaultDeleteDiagnosisUseCase(diagnoses).execute(diagnosis.getId());
+        new DefaultDeleteDiagnosisUseCase(diagnoses).execute(diagnosis.id());
 
-        assertTrue(diagnoses.findById(diagnosis.getId()).isEmpty());
+        assertTrue(diagnoses.findById(diagnosis.id()).isEmpty());
     }
 
     private static CreateDiagnosisCommand command(AppointmentID appointmentId) {

@@ -15,7 +15,7 @@ import br.udesc.ceavi.progii.avicena.infrastructure.api.PaginationPresenter;
 import br.udesc.ceavi.progii.avicena.infrastructure.configuration.usecases.UserUseCaseConfig;
 import br.udesc.ceavi.progii.avicena.infrastructure.user.presenters.UserApiPresenter;
 
-public class UserController implements UserAPI {
+public final class UserController implements UserAPI {
 
     private final UserUseCaseConfig useCases;
 

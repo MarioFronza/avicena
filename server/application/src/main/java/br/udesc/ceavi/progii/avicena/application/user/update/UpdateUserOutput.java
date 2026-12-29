@@ -6,6 +6,6 @@ import br.udesc.ceavi.progii.avicena.domain.user.UserID;
 public record UpdateUserOutput(UserID id) {
 
     public static UpdateUserOutput from(User user) {
-        return new UpdateUserOutput(user.getId());
+        return new UpdateUserOutput(user.id());
     }
 }

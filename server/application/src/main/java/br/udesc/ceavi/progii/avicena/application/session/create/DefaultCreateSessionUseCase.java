@@ -2,9 +2,10 @@ package br.udesc.ceavi.progii.avicena.application.session.create;
 
 import br.udesc.ceavi.progii.avicena.domain.exceptions.DomainException;
 import br.udesc.ceavi.progii.avicena.domain.user.PasswordHasher;
+import br.udesc.ceavi.progii.avicena.domain.user.User;
 import br.udesc.ceavi.progii.avicena.domain.user.UserGateway;
 
-public class DefaultCreateSessionUseCase extends CreateSessionUseCase {
+public final class DefaultCreateSessionUseCase implements CreateSessionUseCase {
 
     private final UserGateway users;
     private final PasswordHasher hasher;
@@ -18,9 +19,8 @@ public class DefaultCreateSessionUseCase extends CreateSessionUseCase {
     public CreateSessionOutput execute(CreateSessionCommand command) {
         String username = command.username() == null ? "" : command.username().trim();
         return users.findByUsername(username)
-                .filter(user -> user.isActive())
-                .filter(user ->
-                        command.password() != null && hasher.matches(command.password(), user.getPasswordHash()))
+                .filter(User::active)
+                .filter(user -> command.password() != null && hasher.matches(command.password(), user.passwordHash()))
                 .map(CreateSessionOutput::from)
                 .orElseThrow(() -> DomainException.with("Invalid username or password"));
     }

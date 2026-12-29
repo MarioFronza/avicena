@@ -38,8 +38,8 @@ class UserUseCasesTest {
         var output = create.execute(new CreateUserCommand("ana", "secret123", Set.of(Role.DOCTOR)));
 
         User user = users.findById(output.id()).orElseThrow();
-        assertEquals("hashed:secret123", user.getPasswordHash());
-        assertEquals(Set.of(Role.DOCTOR), user.getRoles());
+        assertEquals("hashed:secret123", user.passwordHash());
+        assertEquals(Set.of(Role.DOCTOR), user.roles());
     }
 
     @Test
@@ -64,13 +64,13 @@ class UserUseCasesTest {
         var update = new DefaultUpdateUserUseCase(users, hasher);
 
         update.execute(new UpdateUserCommand(id, Set.of(Role.NURSE), false, ""));
-        assertEquals("hashed:secret123", users.findById(id).orElseThrow().getPasswordHash());
+        assertEquals("hashed:secret123", users.findById(id).orElseThrow().passwordHash());
 
         update.execute(new UpdateUserCommand(id, Set.of(Role.NURSE), false, "another123"));
         User user = users.findById(id).orElseThrow();
-        assertEquals("hashed:another123", user.getPasswordHash());
-        assertEquals(Set.of(Role.NURSE), user.getRoles());
-        assertFalse(user.isActive());
+        assertEquals("hashed:another123", user.passwordHash());
+        assertEquals(Set.of(Role.NURSE), user.roles());
+        assertFalse(user.active());
     }
 
     @Test
@@ -97,7 +97,7 @@ class UserUseCasesTest {
         var id = setup.execute(new CreateAdministratorCommand("admin", "secret123"))
                 .id();
 
-        assertEquals(Set.of(Role.ADMIN), users.findById(id).orElseThrow().getRoles());
+        assertEquals(Set.of(Role.ADMIN), users.findById(id).orElseThrow().roles());
         assertFalse(check.execute());
         DomainException exception = assertThrows(
                 DomainException.class, () -> setup.execute(new CreateAdministratorCommand("other", "secret123")));

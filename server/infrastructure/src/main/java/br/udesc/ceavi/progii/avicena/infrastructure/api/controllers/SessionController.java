@@ -8,7 +8,7 @@ import br.udesc.ceavi.progii.avicena.application.session.create.CreateSessionCom
 import br.udesc.ceavi.progii.avicena.application.session.create.CreateSessionUseCase;
 import br.udesc.ceavi.progii.avicena.infrastructure.user.presenters.UserApiPresenter;
 
-public class SessionController implements SessionAPI {
+public final class SessionController implements SessionAPI {
 
     private final CreateSessionUseCase createSession;
 

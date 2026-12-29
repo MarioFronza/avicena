@@ -8,8 +8,7 @@ import br.udesc.ceavi.progii.avicena.application.diagnosis.prescription.Generate
 import br.udesc.ceavi.progii.avicena.application.diagnosis.prescription.GeneratePrescriptionOutput;
 import br.udesc.ceavi.progii.avicena.application.support.InMemoryAppointmentGateway;
 import br.udesc.ceavi.progii.avicena.application.support.InMemoryDiagnosisGateway;
-import br.udesc.ceavi.progii.avicena.application.support.InMemoryDoctorGateway;
-import br.udesc.ceavi.progii.avicena.application.support.InMemoryPatientGateway;
+import br.udesc.ceavi.progii.avicena.application.support.InMemoryPeopleGateway;
 import br.udesc.ceavi.progii.avicena.application.support.InMemoryUserGateway;
 import br.udesc.ceavi.progii.avicena.domain.Fixtures;
 import br.udesc.ceavi.progii.avicena.domain.appointment.Appointment;
@@ -19,9 +18,11 @@ import br.udesc.ceavi.progii.avicena.domain.diagnosis.Conclusion;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.Diagnosis;
 import br.udesc.ceavi.progii.avicena.domain.diagnosis.Prescription;
 import br.udesc.ceavi.progii.avicena.domain.doctor.Doctor;
+import br.udesc.ceavi.progii.avicena.domain.doctor.DoctorID;
 import br.udesc.ceavi.progii.avicena.domain.exceptions.DomainException;
 import br.udesc.ceavi.progii.avicena.domain.nurse.NurseID;
 import br.udesc.ceavi.progii.avicena.domain.patient.Patient;
+import br.udesc.ceavi.progii.avicena.domain.patient.PatientID;
 import br.udesc.ceavi.progii.avicena.domain.user.Role;
 import br.udesc.ceavi.progii.avicena.domain.user.User;
 import java.nio.charset.StandardCharsets;
@@ -37,8 +38,8 @@ class GeneratePrescriptionUseCaseTest {
     private final InMemoryUserGateway users = new InMemoryUserGateway();
     private final InMemoryAppointmentGateway appointments = new InMemoryAppointmentGateway();
     private final InMemoryDiagnosisGateway diagnoses = new InMemoryDiagnosisGateway();
-    private final InMemoryPatientGateway patients = new InMemoryPatientGateway();
-    private final InMemoryDoctorGateway doctors = new InMemoryDoctorGateway();
+    private final InMemoryPeopleGateway<Patient, PatientID> patients = new InMemoryPeopleGateway<>();
+    private final InMemoryPeopleGateway<Doctor, DoctorID> doctors = new InMemoryPeopleGateway<>();
     private final List<Prescription> printed = new ArrayList<>();
     private final Clock clock = Clock.fixed(Fixtures.MORNING.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
     private final DefaultGeneratePrescriptionUseCase useCase = new DefaultGeneratePrescriptionUseCase(
@@ -47,21 +48,21 @@ class GeneratePrescriptionUseCaseTest {
     private final Patient patient = patients.create(Fixtures.patient());
     private final Doctor doctor = doctors.create(Fixtures.doctor());
     private final User physician = users.create(Fixtures.user(Role.DOCTOR));
-    private final Appointment appointment = appointments.create(Fixtures.appointment(patient.getId(), doctor.getId()));
+    private final Appointment appointment = appointments.create(Fixtures.appointment(patient.id(), doctor.id()));
 
     @Test
     void aDoctorPrintsThePrescriptionOfTheDiagnosis() {
         diagnoses.create(Fixtures.diagnosis(appointment));
 
         GeneratePrescriptionOutput output =
-                useCase.execute(new GeneratePrescriptionCommand(appointment.getId(), physician.getId()));
+                useCase.execute(new GeneratePrescriptionCommand(appointment.id(), physician.id()));
 
         Prescription prescription = printed.getFirst();
         assertEquals(LocalDate.of(2026, 8, 5), prescription.issuedOn());
         assertEquals("Ana Patient", prescription.patientName());
-        assertEquals(doctor.getCrm(), prescription.doctorCrm());
+        assertEquals(doctor.crm(), prescription.doctorCrm());
         assertEquals("Paracetamol 500mg", prescription.medications());
-        assertEquals("prescription-" + appointment.getId() + ".pdf", output.fileName());
+        assertEquals("prescription-" + appointment.id() + ".pdf", output.fileName());
         assertEquals("Ana Patient", new String(output.document(), StandardCharsets.UTF_8));
     }
 
@@ -72,32 +73,32 @@ class GeneratePrescriptionUseCaseTest {
 
         assertRefused(
                 "Only a doctor can generate a prescription",
-                new GeneratePrescriptionCommand(appointment.getId(), nurse.getId()));
+                new GeneratePrescriptionCommand(appointment.id(), nurse.id()));
     }
 
     @Test
     void aPrescriptionNeedsADiagnosisWithMedication() {
         assertRefused(
                 "The appointment has no diagnosis yet",
-                new GeneratePrescriptionCommand(appointment.getId(), physician.getId()));
+                new GeneratePrescriptionCommand(appointment.id(), physician.id()));
 
         diagnoses.create(Diagnosis.newDiagnosis(
-                appointment.getId(), Fixtures.vitalSigns(), null, new Conclusion("Flu", "", null, null)));
+                appointment.id(), Fixtures.vitalSigns(), null, new Conclusion("Flu", "", null, null)));
 
         assertRefused(
                 "The diagnosis prescribes no medication",
-                new GeneratePrescriptionCommand(appointment.getId(), physician.getId()));
+                new GeneratePrescriptionCommand(appointment.id(), physician.id()));
     }
 
     @Test
     void aPrescriptionNeedsTheDoctorOfTheAppointment() {
         Appointment withNurse = appointments.create(Appointment.newAppointment(
-                new Schedule(Fixtures.MORNING, patient.getId(), null, NurseID.unique(), UrgencyStatus.URGENT, null)));
+                new Schedule(Fixtures.MORNING, patient.id(), null, NurseID.unique(), UrgencyStatus.URGENT, null)));
         diagnoses.create(Fixtures.diagnosis(withNurse));
 
         assertRefused(
                 "A prescription needs the doctor of the appointment",
-                new GeneratePrescriptionCommand(withNurse.getId(), physician.getId()));
+                new GeneratePrescriptionCommand(withNurse.id(), physician.id()));
     }
 
     private void assertRefused(String message, GeneratePrescriptionCommand command) {

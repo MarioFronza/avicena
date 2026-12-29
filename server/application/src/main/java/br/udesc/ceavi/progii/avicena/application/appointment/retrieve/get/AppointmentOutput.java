@@ -9,11 +9,12 @@ public record AppointmentOutput(
         AppointmentID id, Schedule schedule, String patientName, String doctorName, String nurseName) {
 
     public static AppointmentOutput from(Appointment appointment, Attendees attendees) {
+        Schedule schedule = appointment.schedule();
         return new AppointmentOutput(
-                appointment.getId(),
-                appointment.getSchedule(),
-                attendees.patient(appointment.getPatientId()),
-                attendees.doctor(appointment.getDoctorId()),
-                attendees.nurse(appointment.getNurseId()));
+                appointment.id(),
+                schedule,
+                attendees.patientOf(schedule),
+                attendees.doctorOf(schedule),
+                attendees.nurseOf(schedule));
     }
 }

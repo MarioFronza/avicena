@@ -4,7 +4,7 @@ import br.udesc.ceavi.progii.avicena.domain.pagination.Pagination;
 import br.udesc.ceavi.progii.avicena.domain.pagination.SearchQuery;
 import br.udesc.ceavi.progii.avicena.domain.user.UserGateway;
 
-public class DefaultListUsersUseCase extends ListUsersUseCase {
+public final class DefaultListUsersUseCase implements ListUsersUseCase {
 
     private final UserGateway users;
 

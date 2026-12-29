@@ -27,7 +27,7 @@ class CreateSessionUseCaseTest {
     void signInReturnsTheUserAndRoles() {
         CreateSessionOutput session = useCase.execute(new CreateSessionCommand(" ana ", "secret123"));
 
-        assertEquals(new CreateSessionOutput(ana.getId(), "ana", Set.of(Role.DOCTOR)), session);
+        assertEquals(new CreateSessionOutput(ana.id(), "ana", Set.of(Role.DOCTOR)), session);
     }
 
     @ParameterizedTest
@@ -41,7 +41,7 @@ class CreateSessionUseCaseTest {
 
     @Test
     void signInRejectsAnInactiveUser() {
-        users.update(ana.update(ana.getRoles(), false));
+        users.update(ana.update(ana.roles(), false));
 
         assertThrows(DomainException.class, () -> useCase.execute(new CreateSessionCommand("ana", "secret123")));
     }
