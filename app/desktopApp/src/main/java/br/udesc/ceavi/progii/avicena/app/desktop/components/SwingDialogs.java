@@ -1,0 +1,124 @@
+package br.udesc.ceavi.progii.avicena.app.desktop.components;
+
+import br.udesc.ceavi.progii.avicena.api.ApiException;
+import br.udesc.ceavi.progii.avicena.app.FieldErrors;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Desktop;
+import java.awt.FlowLayout;
+import java.awt.Window;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
+
+public class SwingDialogs implements Dialogs {
+
+    private final Component owner;
+
+    public SwingDialogs(Component owner) {
+        this.owner = owner;
+    }
+
+    @Override
+    public <REQUEST> void edit(String title, EditorForm<REQUEST> form, Consumer<REQUEST> save, Runnable delete) {
+        JDialog dialog = dialog(title);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        if (delete != null) {
+            JButton remove = new JButton("Delete");
+            remove.putClientProperty("JButton.buttonType", "borderless");
+            remove.addActionListener(event -> {
+                if (confirm("Delete this record? This cannot be undone.") && FormSubmission.run(delete, this))
+                    dialog.dispose();
+            });
+            buttons.add(remove);
+        }
+        JButton close = new JButton(save == null ? "Close" : "Cancel");
+        close.addActionListener(event -> dialog.dispose());
+        buttons.add(close);
+        if (save != null) {
+            JButton confirm = new JButton("Save");
+            confirm.addActionListener(event -> {
+                if (FormSubmission.submit(form, save, this)) dialog.dispose();
+            });
+            buttons.add(confirm);
+            dialog.getRootPane().setDefaultButton(confirm);
+        }
+        open(dialog, form.component(), buttons);
+    }
+
+    @Override
+    public void show(String title, JComponent content) {
+        JDialog dialog = dialog(title);
+        JButton close = new JButton("Close");
+        close.addActionListener(event -> dialog.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttons.add(close);
+        dialog.getRootPane().setDefaultButton(close);
+        open(dialog, content, buttons);
+    }
+
+    @Override
+    public boolean confirm(String message) {
+        return JOptionPane.showConfirmDialog(owner, message, "Avicena", JOptionPane.YES_NO_OPTION)
+                == JOptionPane.YES_OPTION;
+    }
+
+    @Override
+    public void error(ApiException exception) {
+        JOptionPane.showMessageDialog(owner, FieldErrors.describe(exception), "Avicena", JOptionPane.ERROR_MESSAGE);
+    }
+
+    @Override
+    public Optional<Path> saveFile(String suggestedName) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File(suggestedName));
+        chooser.setFileFilter(new FileNameExtensionFilter("PDF document", "pdf"));
+        return chooser.showSaveDialog(owner) == JFileChooser.APPROVE_OPTION
+                ? Optional.of(chooser.getSelectedFile().toPath())
+                : Optional.empty();
+    }
+
+    @Override
+    public void open(Path file) {
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) return;
+        try {
+            Desktop.getDesktop().open(file.toFile());
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(owner, "Saved to " + file, "Avicena", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private JDialog dialog(String title) {
+        Window window = owner == null ? null : SwingUtilities.getWindowAncestor(owner);
+        JDialog dialog = new JDialog(window == null && owner instanceof Window w ? w : window, title);
+        dialog.setModal(true);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        return dialog;
+    }
+
+    private void open(JDialog dialog, JComponent content, JPanel buttons) {
+        buttons.setBorder(BorderFactory.createEmptyBorder(8, 16, 12, 16));
+        JScrollPane scroll = new JScrollPane(content);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        dialog.getContentPane().setLayout(new BorderLayout());
+        dialog.getContentPane().add(scroll, BorderLayout.CENTER);
+        dialog.getContentPane().add(buttons, BorderLayout.SOUTH);
+        dialog.pack();
+        dialog.setSize(Math.max(dialog.getWidth(), 520), Math.min(dialog.getHeight(), 720));
+        dialog.setLocationRelativeTo(owner);
+        dialog.setVisible(true);
+    }
+}
