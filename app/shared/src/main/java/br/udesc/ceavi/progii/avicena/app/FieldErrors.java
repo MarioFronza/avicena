@@ -4,21 +4,22 @@ import br.udesc.ceavi.progii.avicena.api.ApiException;
 import br.udesc.ceavi.progii.avicena.api.FieldError;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public final class FieldErrors {
 
     private FieldErrors() {}
 
     public static Map<String, String> of(ApiException exception) {
-        Map<String, String> errors = new LinkedHashMap<>();
-        for (FieldError error : exception.errors()) errors.putIfAbsent(error.field(), error.message());
-        return errors;
+        return exception.errors().stream()
+                .collect(Collectors.toMap(
+                        FieldError::field, FieldError::message, (first, second) -> first, LinkedHashMap::new));
     }
 
     public static String describe(ApiException exception) {
-        StringBuilder text = new StringBuilder(exception.getMessage());
-        for (FieldError error : exception.errors())
-            text.append("\n• ").append(Labels.of(error.field())).append(" ").append(error.message());
-        return text.toString();
+        return exception.getMessage()
+                + exception.errors().stream()
+                        .map(error -> "\n• " + Labels.of(error.field()) + " " + error.message())
+                        .collect(Collectors.joining());
     }
 }

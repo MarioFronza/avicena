@@ -20,11 +20,14 @@ public final class Labels {
     private Labels() {}
 
     public static String of(String field) {
-        return LABELS.getOrDefault(field, Character.toUpperCase(field.charAt(0)) + field.substring(1));
+        return LABELS.getOrDefault(field, capitalize(field));
     }
 
     public static String of(Enum<?> value) {
-        String words = value.name().replace('_', ' ').toLowerCase();
-        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+        return capitalize(value.name().replace('_', ' ').toLowerCase());
+    }
+
+    private static String capitalize(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 }
