@@ -38,9 +38,11 @@ public final class MainWindow {
     }
 
     public void signIn() {
-        SignInPanel panel = new SignInPanel(authentication, authentication.needsSetup(), this::enter);
-        show(panel.component());
-        frame.getRootPane().setDefaultButton(panel.submitButton());
+        dialogs.load(authentication::needsSetup, setup -> {
+            SignInPanel panel = new SignInPanel(authentication, setup, dialogs, this::enter);
+            show(panel.component());
+            frame.getRootPane().setDefaultButton(panel.submitButton());
+        });
     }
 
     public void enter(Session session) {

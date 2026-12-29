@@ -7,6 +7,11 @@ import br.udesc.ceavi.progii.avicena.domain.patient.PatientID;
 import java.util.Map;
 
 public record Attendees(Map<PatientID, String> patients, Map<DoctorID, String> doctors, Map<NurseID, String> nurses) {
+    public Attendees {
+        patients = Map.copyOf(patients);
+        doctors = Map.copyOf(doctors);
+        nurses = Map.copyOf(nurses);
+    }
 
     public String patientOf(Schedule schedule) {
         return patients.get(schedule.patientId());

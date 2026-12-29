@@ -19,26 +19,28 @@ class AgendaTest {
 
     private final List<LocalDate> asked = new ArrayList<>();
     private final Agenda agenda =
-            new Agenda(new DatesOnly(), Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+            Agenda.of(new DatesOnly(), Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
     @Test
     void movesDayByDayAndBackToToday() {
-        agenda.today();
-        agenda.nextDay();
-        agenda.nextDay();
-        agenda.previousDay();
-        agenda.today();
+        agenda.today().nextDay().nextDay().previousDay().today();
 
         assertEquals(List.of(TODAY, TODAY.plusDays(1), TODAY.plusDays(2), TODAY.plusDays(1), TODAY), asked);
     }
 
     @Test
-    void titleNamesTheDayAndMarksToday() {
-        agenda.today();
-        assertEquals("Today · Wednesday, 5 August 2026", agenda.title());
-
+    void movingReturnsANewAgendaAndKeepsTheOriginalDay() {
         agenda.nextDay();
-        assertEquals("Thursday, 6 August 2026", agenda.title());
+
+        assertEquals(TODAY, agenda.date());
+    }
+
+    @Test
+    void titleNamesTheDayAndMarksToday() {
+        Agenda today = agenda.today();
+
+        assertEquals("Today · Wednesday, 5 August 2026", today.title());
+        assertEquals("Thursday, 6 August 2026", today.nextDay().title());
     }
 
     private class DatesOnly implements AppointmentAPI {

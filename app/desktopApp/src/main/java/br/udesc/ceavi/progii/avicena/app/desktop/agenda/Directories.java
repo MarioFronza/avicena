@@ -1,5 +1,6 @@
 package br.udesc.ceavi.progii.avicena.app.desktop.agenda;
 
+import br.udesc.ceavi.progii.avicena.api.AvicenaApi;
 import br.udesc.ceavi.progii.avicena.api.Page;
 import br.udesc.ceavi.progii.avicena.api.person.PeopleAPI;
 import br.udesc.ceavi.progii.avicena.api.person.PersonSummary;
@@ -8,13 +9,21 @@ import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-public final class Directory {
+public record Directories(List<Option> patients, List<Option> doctors, List<Option> nurses) {
 
     private static final int PAGE_SIZE = 200;
 
-    private Directory() {}
+    public Directories {
+        patients = List.copyOf(patients);
+        doctors = List.copyOf(doctors);
+        nurses = List.copyOf(nurses);
+    }
 
-    public static List<Option> of(PeopleAPI<?, ?> people) {
+    public static Directories load(AvicenaApi api) {
+        return new Directories(options(api.patients()), options(api.doctors()), options(api.nurses()));
+    }
+
+    private static List<Option> options(PeopleAPI<?, ?> people) {
         Page<PersonSummary> first = people.list(0, PAGE_SIZE, "");
         return Stream.concat(
                         Stream.of(first),

@@ -3,7 +3,7 @@ package br.udesc.ceavi.progii.avicena.domain.exceptions;
 import br.udesc.ceavi.progii.avicena.domain.Identifier;
 import java.util.List;
 
-public class NotFoundException extends DomainException {
+public final class NotFoundException extends DomainException {
 
     private NotFoundException(String message) {
         super(message, List.of());

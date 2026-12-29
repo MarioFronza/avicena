@@ -24,7 +24,7 @@ class SignInPanelTest {
 
     @Test
     void firstRunCreatesTheAdministratorAndEntersTheApp() {
-        SignInPanel panel = new SignInPanel(authentication, true, sessions::add);
+        SignInPanel panel = new SignInPanel(authentication, true, new RecordingDialogs(), sessions::add);
         panel.username().setText("admin");
         panel.password().setText("secret123");
         panel.confirmation().setText("secret123");
@@ -36,7 +36,7 @@ class SignInPanelTest {
 
     @Test
     void setupShowsFieldErrorsAndClearsThePasswords() {
-        SignInPanel panel = new SignInPanel(authentication, true, sessions::add);
+        SignInPanel panel = new SignInPanel(authentication, true, new RecordingDialogs(), sessions::add);
         panel.username().setText("admin");
         panel.password().setText("secret123");
         panel.confirmation().setText("other");
@@ -51,7 +51,7 @@ class SignInPanelTest {
     @Test
     void aWrongPasswordIsReportedWithoutSayingWhichPartFailed() {
         api.users().setUp("admin", "secret123");
-        SignInPanel panel = new SignInPanel(authentication, false, sessions::add);
+        SignInPanel panel = new SignInPanel(authentication, false, new RecordingDialogs(), sessions::add);
         panel.username().setText("admin");
         panel.password().setText("wrong-password");
 

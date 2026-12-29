@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -26,9 +27,26 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 public final class SwingDialogs implements Dialogs {
 
     private final Component owner;
+    private final Tasks tasks;
 
     public SwingDialogs(Component owner) {
         this.owner = owner;
+        this.tasks = Tasks.swing(this::error);
+    }
+
+    @Override
+    public <T> void load(Supplier<T> work, Consumer<T> done) {
+        tasks.load(work, done);
+    }
+
+    @Override
+    public void run(Runnable work, Runnable done) {
+        tasks.run(work, done);
+    }
+
+    @Override
+    public <T> void attempt(Supplier<T> work, Consumer<T> done, Consumer<ApiException> failed) {
+        tasks.attempt(work, done, failed);
     }
 
     @Override
@@ -92,16 +110,20 @@ public final class SwingDialogs implements Dialogs {
 
     private JButton deleteButton(JDialog dialog, Runnable delete) {
         JButton remove = Inputs.button("Delete", () -> {
-            if (confirm("Delete this record? This cannot be undone.") && FormSubmission.run(delete, this))
-                dialog.dispose();
+            if (confirm("Delete this record? This cannot be undone.")) tasks.run(delete, dialog::dispose);
         });
         remove.putClientProperty("JButton.buttonType", "borderless");
         return remove;
     }
 
     private <REQUEST> JButton saveButton(JDialog dialog, EditorForm<REQUEST> form, Consumer<REQUEST> save) {
-        JButton confirm = Inputs.button("Save", () -> {
-            if (FormSubmission.submit(form, save, this)) dialog.dispose();
+        JButton confirm = new JButton("Save");
+        confirm.addActionListener(event -> {
+            confirm.setEnabled(false);
+            tasks.submit(form, save, saved -> {
+                if (saved) dialog.dispose();
+                else confirm.setEnabled(true);
+            });
         });
         dialog.getRootPane().setDefaultButton(confirm);
         return confirm;
