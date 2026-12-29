@@ -21,33 +21,35 @@ server/domain  <-  server/application  <-  server/infrastructure  ->  shared/api
 
 ### `server/domain`
 
-One package per aggregate: `patient`, `doctor`, `nurse`, `receptionist`, `appointment`, `diagnosis` and `user`. Each one has its `AggregateRoot` with a typed `Identifier` (a UUID the domain creates), its value objects, its `Validator` and the `XxxGateway` interface the rest of the system talks to. The four people aggregates share `person` (`Person`, `Cpf`, `Address`, `MaritalStatus`).
+One package per aggregate: `patient`, `doctor`, `nurse`, `receptionist`, `appointment`, `diagnosis` and `user`. Each aggregate is an immutable record implementing `AggregateRoot` with a typed `Identifier` (a UUID the domain creates). It validates itself and its value objects through the fluent `Validator`, so there is no base class and no separate validator per aggregate. The four people aggregates are `PersonRole`s that share `person` (`Person`, `Cpf`, `Address`, `MaritalStatus`) and one generic `PeopleGateway<T, ID>`. The other aggregates keep their own `XxxGateway`.
+
+`AppointmentStatus` is the appointment lifecycle. A `SCHEDULED` appointment can be diagnosed or deleted. A `DIAGNOSED` one can only be prescribed. `require(action)` refuses anything else with the reason, and the use cases ask it instead of checking flags.
 
 Validation collects every `Error` in a `Notification`, and `ThrowsValidationHandler` fails on the first one. Failures are `DomainException`s: `NotificationException` for invalid data and `NotFoundException` for a missing aggregate. The module depends on nothing but Java. `testFixtures` holds `Fixtures`, the valid aggregates every test module builds on.
 
 ### `server/application`
 
-One folder per use case, such as `patient/create` or `diagnosis/prescription`. Each folder has a `Command`, an `Output` with `from(...)`, an abstract `XxxUseCase` built on `UseCase`, `UnitUseCase` or `NullaryUseCase`, and a `DefaultXxxUseCase`. The module depends only on the domain.
+One folder per use case, such as `person/create` or `diagnosis/prescription`. Each folder has its `Command` and `Output` when it needs them, an `XxxUseCase` interface extending the functional `UseCase`, `UnitUseCase` or `NullaryUseCase`, and a final `DefaultXxxUseCase`. The people use cases are generic over the role, so patients, doctors, nurses and receptionists share them. The module depends only on the domain.
 
 Rules that span aggregates live here: a cpf is unique across every person, a person with appointments cannot be deleted, an appointment with a diagnosis cannot be deleted, an appointment needs a doctor or a nurse, and only the doctor role can print a prescription. The first administrator is created by `user/setup/create`, which refuses once any user exists.
 
 ### `server/infrastructure`
 
-- `<aggregate>/XxxPostgresGateway`: the gateways over jOOQ. The people gateways share `PeoplePostgresGateway`, which stores the person, the address and the marital status. `persistence/Constraints` turns a unique violation into the same field error the use case would raise.
-- `api/controllers/XxxController`: implement the `shared/api` interfaces. Each method calls one use case through `GlobalExceptionHandler`, which turns a domain failure into an `ApiException`. `FormInput` parses form strings into numbers and ids, and `<aggregate>/presenters` map between `shared/api` records and the domain.
+- `<aggregate>/XxxPostgresGateway`: the gateways over jOOQ. `PeoplePostgresGateway` stores the person, the address and the marital status, and a `RoleTable` of functions describes each role's own table, so `PatientPostgresGateway.using(dsl)` is a factory, not a subclass. `persistence/Columns` builds the column map that insert and update share. `persistence/Constraints` turns a unique violation into the same field error the use case would raise.
+- `api/controllers`: implement the `shared/api` interfaces. One generic `PeopleController` serves the four roles with a `RolePresenter` of functions. Each method calls one use case through `GlobalExceptionHandler`, which turns a domain failure into an `ApiException`. `FormInput` parses form strings into numbers and ids, and `<aggregate>/presenters` map between `shared/api` records and the domain.
 - `services`: `Pbkdf2PasswordHasher` and `ITextPrescriptionPrinter`.
-- `configuration`: wires everything by hand, with no DI framework. `usecases/XxxUseCaseConfig`, `AppConfig.api(...)` returning `AvicenaApi`, `Server.start(Settings)` and `properties/Settings`.
+- `configuration`: wires everything by hand, with no DI framework. `usecases/XxxUseCaseConfig` (`PeopleUseCaseConfig.of(type, gateway, hasAppointments)` for the roles), `AppConfig.api(...)` returning `AvicenaApi`, `Server.start(Settings)` and `properties/Settings`.
 - `testFixtures`: `TestDatabase`, `@IntegrationTest` and `E2E.api()`, shared with the app tests.
 
 ### `shared/api`
 
-The contract every front end uses. `AvicenaApi` groups one `XxxAPI` per aggregate. Requests carry what a form sends (strings for numbers, ids as strings) and responses carry plain values. A failure is an `ApiException` with a `Kind` (`INVALID`, `NOT_FOUND`, `REJECTED`, `UNEXPECTED`) and its field errors. It depends on nothing but Java, so a web or Compose front end can reuse it unchanged.
+The contract every front end uses. `AvicenaApi` groups one `XxxAPI` per aggregate, and one `PeopleAPI<Request, Response>` per role. Requests carry what a form sends (strings for numbers, ids as strings) and responses carry plain values. A failure is an `ApiException` with a `Kind` (`INVALID`, `NOT_FOUND`, `REJECTED`, `UNEXPECTED`) and its field errors. It depends on nothing but Java, so a web or Compose front end can reuse it unchanged.
 
 ## Apps
 
 `app/shared` holds the view logic that does not depend on a UI toolkit: `Permissions` (which sections and actions each role gets), `PagedSearch`, `Agenda`, `Authentication` and `FieldErrors`. A future front end reuses it next to `shared/api`.
 
-`app/desktopApp` is the Swing app. `Main` is the only class that touches the server: it loads `Settings`, starts the server in process and hands `AvicenaApi` to `MainWindow`. Every screen gets the API and a `Dialogs` through its constructor.
+`app/desktopApp` is the Swing app. `Main` is the only class that touches the server: it loads `Settings`, starts the server in process and hands `AvicenaApi` to `MainWindow`. Every screen gets the API and a `Dialogs` through its constructor. Nothing extends a Swing class: a screen implements `Screen` and composes a `ScreenFrame`, `Form`, `RecordTable` and `DateTimeInput` wrap their component, renderers are lambdas, and a role form is one `PersonForm` built from a `Fields` function. `ArchitectureTest` pins this.
 
 - First run asks for the administrator. Later runs ask to sign in.
 - `Workspace` is a sidebar with the sections the role may open: Agenda, Patients, Doctors, Nurses, Receptionists and Users.

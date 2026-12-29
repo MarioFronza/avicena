@@ -43,16 +43,17 @@ server/domain  <-  server/application  <-  server/infrastructure  ->  shared/api
 Package root `br.udesc.ceavi.progii.avicena`, then `domain`, `application`,
 `infrastructure`, `api`, `app` and `app.desktop`.
 
-- **domain**: aggregates (`Patient`, `Doctor`, `Nurse`, `Receptionist`, `Appointment`,
-  `Diagnosis`, `User`) with UUID identifiers, value objects, validators and `XxxGateway`
-  interfaces. Pure Java. `testFixtures/Fixtures` builds valid aggregates.
-- **application**: one folder per use case (`Command`, `Output.from`, abstract
-  `XxxUseCase`, `DefaultXxxUseCase`). Cross-aggregate rules live here.
-- **infrastructure**: `XxxPostgresGateway` (jOOQ), `api/controllers` implementing
+- **domain**: immutable record aggregates (`Patient`, `Doctor`, `Nurse`, `Receptionist`,
+  `Appointment`, `Diagnosis`, `User`) implementing `AggregateRoot`, with UUID identifiers,
+  value objects, the fluent `Validator`, a generic `PeopleGateway` for the roles and
+  `XxxGateway` for the rest. `AppointmentStatus` is the appointment state machine. Pure Java. `testFixtures/Fixtures` builds valid aggregates.
+- **application**: one folder per use case (`Command`, `Output.from`, an
+  `XxxUseCase` interface, a final `DefaultXxxUseCase`). People use cases are generic. Cross-aggregate rules live here.
+- **infrastructure**: `XxxPostgresGateway` (jOOQ; roles are `RoleTable` factories), `api/controllers` implementing
   `shared/api`, `<aggregate>/presenters`, `GlobalExceptionHandler`, `FormInput`,
   `configuration` (hand wiring, `AppConfig.api(...)`, `Server.start`), `services` (PBKDF2,
   iText). `testFixtures` has `TestDatabase`, `@IntegrationTest` and `E2E.api()`.
-- **shared/api**: the front-end contract. `AvicenaApi`, one `XxxAPI` per aggregate,
+- **shared/api**: the front-end contract. `AvicenaApi`, one `XxxAPI` per aggregate (`PeopleAPI` for the roles),
   string-based requests, `ApiException` with field errors. Pure Java.
 - **app/shared**: toolkit-free view logic (`Permissions`, `PagedSearch`, `Agenda`,
   `Authentication`, `FieldErrors`).
@@ -73,16 +74,18 @@ naming, FK indexes, NOT NULLs and non-negative checks.
 
 | Layer | Standard |
 |---|---|
-| Domain | `newXxx(...)` creates, `with(id, ...)` rebuilds, `update(...)` mutates; `validate(handler)` reports every invariant. `BigDecimal` for money and temperature, `LocalDateTime` for schedules, `String` for document numbers. |
+| Domain | Records. `newXxx(...)` creates, the canonical constructor rebuilds, changes return a new record; `validate(handler)` reports every invariant. `BigDecimal` for money and temperature, `LocalDateTime` for schedules, `String` for document numbers. |
 | Gateway | `create`, `update` (missing row throws `NotFoundException`), `deleteById` (missing is a no-op), `findById: Optional`. People add `findByCpf`, `findAllById`, `findAll(SearchQuery)`. |
 | Use case | One folder per verb. Failures are `NotificationException` or `NotFoundException`, never null. |
 | Controller | Calls one use case per method through `GlobalExceptionHandler`. Parses strings with `FormInput`. Never returns domain objects. |
-| Desktop | A screen extends `Screen`; a form implements `EditorForm`; dialogs go through `Dialogs` so tests use `RecordingDialogs`. |
+| Desktop | No inheritance: a screen implements `Screen` and composes `ScreenFrame`; a form implements `EditorForm`; dialogs go through `Dialogs` so tests use `RecordingDialogs`. |
 | Tests | camelCase sentence names; plain JUnit assertions, expected first; real Postgres for anything below the API; no mocks; `@TempDir` for files. |
 
 - **Everything is English**, except the applied migrations `V1`-`V12` that reference the
   old Portuguese table names.
 - **No comments in code.**
+- **Composition over inheritance.** Only exceptions extend a class. Prefer records, functional
+  interfaces and Optionals over flags, nested ifs and loops.
 
 ## Known gaps
 
