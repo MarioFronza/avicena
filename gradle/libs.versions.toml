@@ -6,6 +6,10 @@ itextpdf = "5.5.13.7"
 junit = "6.1.3"
 testcontainers = "2.0.5"
 spotless = "8.11.0"
+jooq = "3.21.10"
+hikari = "7.1.0"
+archunit = "1.5.1"
+flatlaf = "3.8.1"
 
 [libraries]
 hibernate-core = { module = "org.hibernate.orm:hibernate-core", version.ref = "hibernate" }
@@ -18,7 +22,13 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version.ref = "testcontainers" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+jooq = { module = "org.jooq:jooq", version.ref = "jooq" }
+hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+flatlaf = { module = "com.formdev:flatlaf", version.ref = "flatlaf" }
+testcontainers-postgresql-plain = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
 testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 
 [plugins]
+jooq-codegen = { id = "org.jooq.jooq-codegen-gradle", version.ref = "jooq" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

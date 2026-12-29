@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.flyway.postgresql)
     implementation(libs.postgresql)
     implementation(libs.itextpdf)
+    runtimeOnly(project(":server:infrastructure"))
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
