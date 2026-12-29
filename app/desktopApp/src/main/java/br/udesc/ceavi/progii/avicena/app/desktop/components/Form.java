@@ -2,12 +2,15 @@ package br.udesc.ceavi.progii.avicena.app.desktop.components;
 
 import br.udesc.ceavi.progii.avicena.app.Labels;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -18,17 +21,21 @@ import javax.swing.JSeparator;
 import javax.swing.UIManager;
 import javax.swing.text.JTextComponent;
 
-public class Form extends JPanel {
+public final class Form {
 
+    private final JPanel panel = new JPanel(new GridBagLayout());
     private final Map<String, JLabel> errors = new LinkedHashMap<>();
     private final Map<String, JComponent> fields = new LinkedHashMap<>();
     private final JLabel general = errorLabel();
     private int row;
 
     public Form() {
-        super(new GridBagLayout());
-        setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
-        add(general, constraints(0, row++, 2));
+        panel.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+        panel.add(general, constraints(0, row++, 2));
+    }
+
+    public JComponent component() {
+        return panel;
     }
 
     public void section(String title) {
@@ -36,8 +43,8 @@ public class Form extends JPanel {
         label.setFont(label.getFont().deriveFont(Font.BOLD, label.getFont().getSize2D() + 1));
         GridBagConstraints header = constraints(0, row++, 2);
         header.insets = new Insets(row > 2 ? 14 : 4, 0, 2, 0);
-        add(label, header);
-        add(new JSeparator(), constraints(0, row++, 2));
+        panel.add(label, header);
+        panel.add(new JSeparator(), constraints(0, row++, 2));
     }
 
     public <C extends JComponent> C field(String key, String label, C component) {
@@ -45,12 +52,12 @@ public class Form extends JPanel {
         caption.weightx = 0;
         caption.insets = new Insets(6, 0, 0, 12);
         caption.anchor = component instanceof JScrollPane ? GridBagConstraints.NORTHWEST : GridBagConstraints.WEST;
-        add(new JLabel(label), caption);
+        panel.add(new JLabel(label), caption);
         GridBagConstraints input = constraints(1, row++, 1);
         input.insets = new Insets(6, 0, 0, 0);
-        add(component, input);
+        panel.add(component, input);
         JLabel error = errorLabel();
-        add(error, constraints(1, row++, 1));
+        panel.add(error, constraints(1, row++, 1));
         errors.put(key, error);
         fields.put(key, component);
         return component;
@@ -64,12 +71,10 @@ public class Form extends JPanel {
                 .collect(Collectors.joining("; "));
         general.setText(others);
         general.setVisible(!others.isEmpty());
-        if (!messages.isEmpty()) {
-            fields.entrySet().stream()
-                    .filter(entry -> messages.containsKey(entry.getKey()))
-                    .findFirst()
-                    .ifPresent(entry -> entry.getValue().requestFocusInWindow());
-        }
+        fields.entrySet().stream()
+                .filter(entry -> messages.containsKey(entry.getKey()))
+                .findFirst()
+                .ifPresent(entry -> entry.getValue().requestFocusInWindow());
     }
 
     public void alert(String message) {
@@ -78,24 +83,26 @@ public class Form extends JPanel {
     }
 
     public String errorOf(String key) {
-        return key == null ? general.getText() : errors.get(key).getText();
+        return Optional.ofNullable(key).map(errors::get).orElse(general).getText();
     }
 
     public void readOnly() {
         fields.values().forEach(Form::lock);
     }
 
-    private static void lock(JComponent component) {
-        if (component instanceof JScrollPane scroll)
-            lock((JComponent) scroll.getViewport().getView());
-        else if (component instanceof JTextComponent text) text.setEditable(false);
-        else component.setEnabled(false);
+    private static void lock(Component component) {
+        switch (component) {
+            case JScrollPane scroll -> lock(scroll.getViewport().getView());
+            case JTextComponent text -> text.setEditable(false);
+            case JPanel group -> Arrays.stream(group.getComponents()).forEach(Form::lock);
+            default -> component.setEnabled(false);
+        }
     }
 
     private static JLabel errorLabel() {
         JLabel label = new JLabel();
-        Color color = UIManager.getColor("Component.error.focusedBorderColor");
-        label.setForeground(color == null ? new Color(0xC62828) : color);
+        label.setForeground(Optional.ofNullable(UIManager.getColor("Component.error.focusedBorderColor"))
+                .orElse(new Color(0xC62828)));
         label.setFont(label.getFont().deriveFont(label.getFont().getSize2D() - 1));
         return label;
     }

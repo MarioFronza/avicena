@@ -9,16 +9,18 @@ import br.udesc.ceavi.progii.avicena.api.AvicenaApi;
 import br.udesc.ceavi.progii.avicena.api.appointment.AppointmentRequest;
 import br.udesc.ceavi.progii.avicena.api.appointment.Urgency;
 import br.udesc.ceavi.progii.avicena.api.doctor.DoctorRequest;
-import br.udesc.ceavi.progii.avicena.api.patient.PatientAPI;
 import br.udesc.ceavi.progii.avicena.api.patient.PatientRequest;
 import br.udesc.ceavi.progii.avicena.api.patient.PatientResponse;
 import br.udesc.ceavi.progii.avicena.api.person.PersonData;
 import br.udesc.ceavi.progii.avicena.api.person.PersonSummary;
 import br.udesc.ceavi.progii.avicena.app.desktop.people.PatientForm;
 import br.udesc.ceavi.progii.avicena.app.desktop.people.PeopleScreen;
+import br.udesc.ceavi.progii.avicena.app.desktop.people.PeopleSection;
+import br.udesc.ceavi.progii.avicena.app.desktop.people.PersonForm;
 import br.udesc.ceavi.progii.avicena.e2e.E2E;
 import br.udesc.ceavi.progii.avicena.infrastructure.persistence.IntegrationTest;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 @IntegrationTest
@@ -31,7 +33,7 @@ class PeopleScreenTest {
     void newPatientIsSavedFromTheFormAndListed() {
         PeopleScreen<PatientRequest, PatientResponse> screen = screen(true);
         dialogs.onEdit(editing -> {
-            ((PatientForm) editing.form()).fill(new PatientResponse(null, E2E.person("Ana Patient", "52998224725")));
+            form(editing).fill(new PatientResponse(null, E2E.person("Ana Patient", "52998224725")));
             assertTrue(editing.submit());
         });
 
@@ -48,7 +50,7 @@ class PeopleScreenTest {
         PeopleScreen<PatientRequest, PatientResponse> screen = screen(true);
         PersonData invalid = new PersonData("", "111", "", null, null);
         dialogs.onEdit(editing -> {
-            PatientForm form = (PatientForm) editing.form();
+            PersonForm<PatientRequest, PatientResponse> form = form(editing);
             form.fill(new PatientResponse(null, invalid));
             assertFalse(editing.submit());
             assertEquals("must not be blank", form.form().errorOf("name"));
@@ -68,7 +70,7 @@ class PeopleScreenTest {
         PeopleScreen<PatientRequest, PatientResponse> screen = screen(true);
         screen.refresh();
         dialogs.onEdit(editing -> {
-            ((PatientForm) editing.form()).fill(new PatientResponse(null, E2E.person("Ana Maria", "52998224725")));
+            form(editing).fill(new PatientResponse(null, E2E.person("Ana Maria", "52998224725")));
             assertTrue(editing.submit());
         });
 
@@ -113,8 +115,16 @@ class PeopleScreenTest {
     }
 
     private PeopleScreen<PatientRequest, PatientResponse> screen(boolean editable) {
-        PatientAPI patients = api.patients();
-        return new PeopleScreen<>("Patients", "patient", patients, PatientForm::new, editable, dialogs);
+        return new PeopleScreen<>(
+                new PeopleSection<>("Patients", "patient", api.patients(), PatientForm::create),
+                editable,
+                dialogs,
+                Map.of());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static PersonForm<PatientRequest, PatientResponse> form(RecordingDialogs.Editing<?> editing) {
+        return (PersonForm<PatientRequest, PatientResponse>) editing.form();
     }
 
     private static List<String> names(PeopleScreen<?, ?> screen) {

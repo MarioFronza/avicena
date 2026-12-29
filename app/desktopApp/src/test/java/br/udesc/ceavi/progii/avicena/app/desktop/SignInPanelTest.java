@@ -59,6 +59,6 @@ class SignInPanelTest {
 
         assertEquals(List.of(), sessions);
         assertEquals("Invalid username or password", panel.error());
-        assertNull(panel.confirmation());
+        assertNull(panel.confirmation().getParent());
     }
 }

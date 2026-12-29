@@ -23,7 +23,7 @@ import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
-public class SwingDialogs implements Dialogs {
+public final class SwingDialogs implements Dialogs {
 
     private final Component owner;
 
@@ -35,34 +35,16 @@ public class SwingDialogs implements Dialogs {
     public <REQUEST> void edit(String title, EditorForm<REQUEST> form, Consumer<REQUEST> save, Runnable delete) {
         JDialog dialog = dialog(title);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        if (delete != null) {
-            JButton remove = new JButton("Delete");
-            remove.putClientProperty("JButton.buttonType", "borderless");
-            remove.addActionListener(event -> {
-                if (confirm("Delete this record? This cannot be undone.") && FormSubmission.run(delete, this))
-                    dialog.dispose();
-            });
-            buttons.add(remove);
-        }
-        JButton close = new JButton(save == null ? "Close" : "Cancel");
-        close.addActionListener(event -> dialog.dispose());
-        buttons.add(close);
-        if (save != null) {
-            JButton confirm = new JButton("Save");
-            confirm.addActionListener(event -> {
-                if (FormSubmission.submit(form, save, this)) dialog.dispose();
-            });
-            buttons.add(confirm);
-            dialog.getRootPane().setDefaultButton(confirm);
-        }
+        Optional.ofNullable(delete).map(remove -> deleteButton(dialog, remove)).ifPresent(buttons::add);
+        buttons.add(Inputs.button(save == null ? "Close" : "Cancel", dialog::dispose));
+        Optional.ofNullable(save).map(store -> saveButton(dialog, form, store)).ifPresent(buttons::add);
         open(dialog, form.component(), buttons);
     }
 
     @Override
     public void show(String title, JComponent content) {
         JDialog dialog = dialog(title);
-        JButton close = new JButton("Close");
-        close.addActionListener(event -> dialog.dispose());
+        JButton close = Inputs.button("Close", dialog::dispose);
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttons.add(close);
         dialog.getRootPane().setDefaultButton(close);
@@ -101,11 +83,28 @@ public class SwingDialogs implements Dialogs {
     }
 
     private JDialog dialog(String title) {
-        Window window = owner == null ? null : SwingUtilities.getWindowAncestor(owner);
-        JDialog dialog = new JDialog(window == null && owner instanceof Window w ? w : window, title);
+        Window window = owner instanceof Window self ? self : SwingUtilities.getWindowAncestor(owner);
+        JDialog dialog = new JDialog(window, title);
         dialog.setModal(true);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         return dialog;
+    }
+
+    private JButton deleteButton(JDialog dialog, Runnable delete) {
+        JButton remove = Inputs.button("Delete", () -> {
+            if (confirm("Delete this record? This cannot be undone.") && FormSubmission.run(delete, this))
+                dialog.dispose();
+        });
+        remove.putClientProperty("JButton.buttonType", "borderless");
+        return remove;
+    }
+
+    private <REQUEST> JButton saveButton(JDialog dialog, EditorForm<REQUEST> form, Consumer<REQUEST> save) {
+        JButton confirm = Inputs.button("Save", () -> {
+            if (FormSubmission.submit(form, save, this)) dialog.dispose();
+        });
+        dialog.getRootPane().setDefaultButton(confirm);
+        return confirm;
     }
 
     private void open(JDialog dialog, JComponent content, JPanel buttons) {

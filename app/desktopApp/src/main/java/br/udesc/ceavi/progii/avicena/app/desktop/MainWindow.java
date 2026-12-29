@@ -11,41 +11,46 @@ import java.util.function.Function;
 import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
+import javax.swing.WindowConstants;
 
-public class MainWindow extends JFrame {
+public final class MainWindow {
 
+    private final JFrame frame = new JFrame("Avicena");
     private final AvicenaApi api;
     private final Authentication authentication;
     private final Clock clock;
     private final Dialogs dialogs;
 
     public MainWindow(AvicenaApi api, Clock clock, Function<JFrame, Dialogs> dialogs) {
-        super("Avicena");
         this.api = api;
         this.authentication = new Authentication(api.users(), api.sessions());
         this.clock = clock;
-        this.dialogs = dialogs.apply(this);
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(960, 640));
-        setIconImage(new ImageIcon(MainWindow.class.getResource("/images/avicena.png")).getImage());
+        this.dialogs = dialogs.apply(frame);
+        frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        frame.setMinimumSize(new Dimension(960, 640));
+        frame.setIconImage(new ImageIcon(MainWindow.class.getResource("/images/avicena.png")).getImage());
         signIn();
-        setLocationRelativeTo(null);
+        frame.setLocationRelativeTo(null);
+    }
+
+    public void open() {
+        frame.setVisible(true);
     }
 
     public void signIn() {
         SignInPanel panel = new SignInPanel(authentication, authentication.needsSetup(), this::enter);
-        show(panel);
-        getRootPane().setDefaultButton(panel.submitButton());
+        show(panel.component());
+        frame.getRootPane().setDefaultButton(panel.submitButton());
     }
 
     public void enter(Session session) {
-        getRootPane().setDefaultButton(null);
-        show(new Workspace(api, session, clock, dialogs, this::signIn));
+        frame.getRootPane().setDefaultButton(null);
+        show(new Workspace(api, session, clock, dialogs, this::signIn).component());
     }
 
     private void show(JComponent view) {
-        setContentPane(view);
-        revalidate();
-        repaint();
+        frame.setContentPane(view);
+        frame.revalidate();
+        frame.repaint();
     }
 }

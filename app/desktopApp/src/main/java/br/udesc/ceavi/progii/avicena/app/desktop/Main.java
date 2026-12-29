@@ -17,8 +17,7 @@ public final class Main {
         FlatLightLaf.setup();
         try {
             var api = Server.start(Settings.load(Path.of(".env")));
-            SwingUtilities.invokeLater(
-                    () -> new MainWindow(api, Clock.systemDefaultZone(), SwingDialogs::new).setVisible(true));
+            SwingUtilities.invokeLater(() -> new MainWindow(api, Clock.systemDefaultZone(), SwingDialogs::new).open());
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(
                     null, "Avicena could not start:\n" + e.getMessage(), "Avicena", JOptionPane.ERROR_MESSAGE);
