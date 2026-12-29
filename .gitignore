@@ -9,3 +9,4 @@
 bin/
 .mise.local.toml
 .env
+kls_database.db
