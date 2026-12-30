@@ -1,50 +1,44 @@
 plugins {
-    application
-    id("com.diffplug.spotless") version "8.11.0"
+    alias(libs.plugins.spotless) apply false
 }
 
-repositories {
-    mavenCentral()
-}
+val catalog = libs
 
-java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
+allprojects {
+    group = "br.udesc.ceavi.progii"
+
+    repositories {
+        mavenCentral()
     }
 }
 
-application {
-    mainClass.set("br.udesc.ceavi.progii.avicena.main.AvicenaMain")
-}
+subprojects {
+    apply(plugin = "java-library")
+    apply(plugin = "com.diffplug.spotless")
 
-dependencies {
-    implementation("org.hibernate.orm:hibernate-core:7.4.15.Final")
-    implementation("org.flywaydb:flyway-core:13.12.1")
-    implementation("org.flywaydb:flyway-database-postgresql:13.11.1")
-    implementation("org.postgresql:postgresql:42.7.14")
-    implementation("com.itextpdf:itextpdf:5.5.13.6")
+    extensions.configure<JavaPluginExtension> {
+        toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+    }
 
-    testImplementation(platform("org.junit:junit-bom:6.1.3"))
-    testImplementation("org.junit.jupiter:junit-jupiter")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    tasks.withType<Test> {
+        useJUnitPlatform {
+            if (providers.gradleProperty("unit").isPresent) excludeTags("integration")
+        }
+        testLogging { events("failed") }
+        systemProperty("api.version", "1.41")
+    }
 
-    testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
-    testImplementation("org.testcontainers:testcontainers-postgresql")
-    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
-}
+    dependencies {
+        "testImplementation"(platform(catalog.junit.bom))
+        "testImplementation"(catalog.junit.jupiter)
+        "testRuntimeOnly"(catalog.junit.platform.launcher)
+    }
 
-tasks.test {
-    useJUnitPlatform()
-    // Testcontainers' bundled docker-java client negotiates down to API 1.32 by
-    // default, which recent Docker Engine versions reject. Pinning a version both
-    // old and new engines support avoids relying on negotiation.
-    systemProperty("api.version", "1.41")
-}
-
-spotless {
-    java {
-        target("src/**/*.java")
-        palantirJavaFormat()
-        removeUnusedImports()
+    extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+        java {
+            target("src/**/*.java")
+            palantirJavaFormat()
+            removeUnusedImports()
+        }
     }
 }

@@ -1,4 +1,4 @@
-/build/
+build/
 /dist/
 .gradle/
 !gradle/wrapper/gradle-wrapper.jar
@@ -9,3 +9,4 @@
 bin/
 .mise.local.toml
 .env
+kls_database.db
