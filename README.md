@@ -1,13 +1,22 @@
 # Avicena
 
-Clinic management for the desktop: patients, doctors, nurses, receptionists, a daily agenda, diagnoses and prescriptions, with role-based access.
+Clinic management for the desktop: patients, doctors, nurses, receptionists, a daily agenda, diagnoses and prescriptions.
 
-## Requirements
+Avicena started in 2018 as a college project for Programming II at UDESC. Years later it became a playground for testing AI coding agents: the whole refactor, from the legacy NetBeans app to the current architecture, was done by agents under review.
 
-- Docker (with Compose)
-- No local JDK required: the Gradle wrapper provisions Java 25
+## Evolution
 
-## Running locally
+| v1.0.0 (college project) | v2.0.0 (refactored with agents) |
+|---|---|
+| ![v1 home](docs/screenshots/v1-home.png) | ![v2 sign in](docs/screenshots/v2-sign-in.png) |
+| ![v1 patient](docs/screenshots/v1-patient.png) | ![v2 patients](docs/screenshots/v2-patients.png) |
+| ![v1 appointment](docs/screenshots/v1-appointment.png) | ![v2 agenda](docs/screenshots/v2-agenda.png) |
+
+Each step is a [release](https://github.com/MarioFronza/avicena/releases). [docs/architecture.md](docs/architecture.md) describes the current design.
+
+## Running
+
+Requires Docker. The Gradle wrapper downloads Java 25.
 
 ```bash
 cp .env.example .env   # then set a real password
@@ -15,22 +24,6 @@ docker compose up -d
 ./gradlew :app:desktopApp:run
 ```
 
-The first run creates the schema and asks for the administrator account.
+The first run asks for the administrator account.
 
-## Configuration
-
-No credentials are committed. Each setting is read from a Java system property, then an environment variable, then the `.env` file in the working directory. A missing one stops the app with an error.
-
-- `AVICENA_DB_URL`
-- `AVICENA_DB_USER`
-- `AVICENA_DB_PASSWORD`
-
-## Development
-
-```bash
-./gradlew build            # Spotless check and every test, needs Docker
-./gradlew test -Punit      # unit tests only
-./gradlew spotlessApply    # format
-```
-
-See [docs/architecture.md](docs/architecture.md) for how it is built.
+Run every test with `./gradlew build`.
