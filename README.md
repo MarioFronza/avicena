@@ -2,7 +2,7 @@
 
 Clinic management for the desktop: patients, doctors, nurses, receptionists, a daily agenda, diagnoses and prescriptions.
 
-Avicena started in 2021 as a college project for Programming II at UDESC. Years later it became a playground for testing AI coding agents: the whole refactor, from the legacy NetBeans app to the current architecture, was done by agents under review.
+Avicena started in 2018 as a college project for Programming II at UDESC. Years later it became a playground for testing AI coding agents: the whole refactor, from the legacy NetBeans app to the current architecture, was done by agents under review.
 
 ## Evolution
 
